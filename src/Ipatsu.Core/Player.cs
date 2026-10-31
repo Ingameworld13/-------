@@ -37,6 +37,15 @@ public sealed class Player
 
     public int Points { get; internal set; }
 
+    /// <summary>Гравець оголосив Риити (рука заморожена).</summary>
+    public bool IsRiichi { get; internal set; }
+
+    /// <summary>Риити оголошено першим скидом, до будь-яких злиттів (Дабл-риити).</summary>
+    public bool IsDoubleRiichi { get; internal set; }
+
+    /// <summary>Іпацу ще можливий: після Риити не було злиттів і гравець ще не скидав наступну кістку.</summary>
+    public bool IppatsuEligible { get; internal set; }
+
     /// <summary>Рука (відсортована). Кількість кісток: 13, а після добору — 14.</summary>
     public IReadOnlyList<Tile> Hand => _hand;
 
@@ -115,6 +124,9 @@ public sealed class Player
         _hand.Clear();
         _discards.Clear();
         _melds.Clear();
+        IsRiichi = false;
+        IsDoubleRiichi = false;
+        IppatsuEligible = false;
         LastDraw = null;
     }
 }

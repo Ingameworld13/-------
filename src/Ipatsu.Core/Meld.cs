@@ -31,4 +31,7 @@ public sealed class Discard
 
     /// <summary>Кістку забрали для злиття (залишається у скиді, але позначена).</summary>
     public bool Called { get; internal set; }
+
+    /// <summary>Кістка, якою оголошено Риити (кладеться боком).</summary>
+    public bool IsRiichiDeclaration { get; internal set; }
 }

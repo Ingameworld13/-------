@@ -160,7 +160,7 @@ public sealed class Round
         RequirePhase(TurnPhase.Discard);
 
         var discardSeat = CurrentSeat;
-        var discard = CurrentPlayer.DiscardFromHand(tile);
+        var discard = DiscardFromCurrent(tile, declaring: false);
         LastDiscard = discard;
         LastDiscardSeat = discardSeat;
         BeginReactions();
@@ -182,6 +182,145 @@ public sealed class Round
         ClearReactions();
         CurrentSeat = seat;
         Phase = TurnPhase.Discard;
+    }
+
+    // ---------- Риити ----------
+
+    /// <summary>Ставка Риити (очки).</summary>
+    public const int RiichiStake = 1000;
+
+    /// <summary>Для оголошення Риити в живій стіні має лишатися щонайменше стільки кісток.</summary>
+    public const int MinWallForRiichi = 4;
+
+    private int? _pendingRiichiSeat;
+    private bool _pendingRiichiIsDouble;
+
+    /// <summary>Кількість ставок Риити на столі (по 1000). Переможець забирає їх, при нічиї вони зникають.</summary>
+    public int RiichiSticks { get; private set; }
+
+    /// <summary>Чи було в цьому раунді хоч одне злиття (Ти, Пон, Кан) — потрібно для Дабл-риити та Іпацу.</summary>
+    public bool AnyCallMade { get; private set; }
+
+    /// <summary>
+    /// Скиди, після яких можна оголосити Риити, і кістки, на які тоді чекатимуть.
+    /// Умови: закрита рука, тенпай після скиду, щонайменше 1000 очок, у стіні лишається щонайменше 4 кістки.
+    /// </summary>
+    public IReadOnlyDictionary<TileKind, IReadOnlyList<TileKind>> RiichiOptions()
+    {
+        var none = new Dictionary<TileKind, IReadOnlyList<TileKind>>();
+        if (!_dealt || Phase != TurnPhase.Discard)
+        {
+            return none;
+        }
+
+        var player = CurrentPlayer;
+        if (player.IsRiichi || !player.IsHandClosed || player.Points < RiichiStake ||
+            Wall.RemainingLive < MinWallForRiichi)
+        {
+            return none;
+        }
+
+        return HandAnalyzer.TenpaiDiscards(player.ConcealedCounts(), player.Melds.Count, player.MeldedCounts());
+    }
+
+    /// <summary>
+    /// Оголосити Риити, скинувши кістку <paramref name="tile"/>. Ставка 1000 сплачується, лише якщо на цю кістку
+    /// ніхто не оголосив Рон. Після Риити руку змінювати не можна.
+    /// </summary>
+    public Discard DeclareRiichi(Tile tile)
+    {
+        RequireDealt();
+        RequirePhase(TurnPhase.Discard);
+
+        var player = CurrentPlayer;
+        if (!RiichiOptions().ContainsKey(tile.Kind) || !player.HasTile(tile))
+        {
+            throw new InvalidOperationException($"Риити зі скидом {tile} зараз неможливе.");
+        }
+
+        _pendingRiichiSeat = CurrentSeat;
+        _pendingRiichiIsDouble = player.Discards.Count == 0 && !AnyCallMade;
+
+        var discardSeat = CurrentSeat;
+        var discard = DiscardFromCurrent(tile, declaring: true);
+        LastDiscard = discard;
+        LastDiscardSeat = discardSeat;
+        BeginReactions();
+        return discard;
+    }
+
+    /// <summary>Гравець у Риити мусить скидати щойно взяту кістку.</summary>
+    public bool MustDiscardDrawnTile => _dealt && Phase == TurnPhase.Discard && CurrentPlayer.IsRiichi;
+
+    private Discard DiscardFromCurrent(Tile tile, bool declaring)
+    {
+        var player = CurrentPlayer;
+        if (player.IsRiichi)
+        {
+            if (player.LastDraw is not { } drawn || drawn.Id != tile.Id)
+            {
+                throw new InvalidOperationException("Після Риити можна скидати тільки щойно взяту кістку.");
+            }
+
+            player.IppatsuEligible = false;
+        }
+
+        var discard = player.DiscardFromHand(tile);
+        discard.IsRiichiDeclaration = declaring;
+        return discard;
+    }
+
+    private void FinalizePendingRiichi()
+    {
+        if (_pendingRiichiSeat is not { } seat)
+        {
+            return;
+        }
+
+        var player = Players[seat];
+        player.IsRiichi = true;
+        player.IsDoubleRiichi = _pendingRiichiIsDouble;
+        player.IppatsuEligible = true;
+        player.Points -= RiichiStake;
+        RiichiSticks++;
+        _pendingRiichiSeat = null;
+    }
+
+    /// <summary>Будь-яке злиття (навіть закритий Кан) знімає Іпацу в усіх гравців.</summary>
+    private void NoteCallMade()
+    {
+        AnyCallMade = true;
+        foreach (var player in Players)
+        {
+            player.IppatsuEligible = false;
+        }
+    }
+
+    /// <summary>У Риити Кан дозволений, лише якщо це щойно взята кістка і очікування не змінюються.</summary>
+    private static bool KanKeepsWaits(Player player, TileKind kind)
+    {
+        if (player.LastDraw is not { } drawn || drawn.Kind != kind)
+        {
+            return false;
+        }
+
+        var meldCount = player.Melds.Count;
+        var melded = player.MeldedCounts();
+
+        var before = player.ConcealedCounts();
+        before.Remove(kind);
+        var waitsBefore = HandAnalyzer.GetWaits(before, meldCount, melded);
+
+        var after = player.ConcealedCounts();
+        var meldedAfter = melded.Clone();
+        for (var i = 0; i < 4; i++)
+        {
+            after.Remove(kind);
+            meldedAfter.Add(kind);
+        }
+
+        var waitsAfter = HandAnalyzer.GetWaits(after, meldCount + 1, meldedAfter);
+        return waitsBefore.Count > 0 && waitsBefore.SequenceEqual(waitsAfter);
     }
 
     // ---------- Реакції на скид ----------
@@ -297,8 +436,9 @@ public sealed class Round
         var canPon = false;
         var canKan = false;
 
-        // Після останньої кістки зі стіни красти заборонено — залишається тільки Рон.
-        if (!Wall.IsExhausted)
+        // Після останньої кістки зі стіни, а також проти гравця в Риити, красти заборонено — залишається тільки Рон.
+        var canCall = !Wall.IsExhausted && !Players[seat].IsRiichi;
+        if (canCall)
         {
             if (seat == NextSeat(discarderSeat))
             {
@@ -342,6 +482,7 @@ public sealed class Round
 
     private void ExecuteCall(int seat, Reaction reaction)
     {
+        FinalizePendingRiichi();
         var claimer = Players[seat];
         var discard = LastDiscard!;
         var called = discard.Tile;
@@ -374,6 +515,7 @@ public sealed class Round
         discard.Called = true;
         var tiles = own.Append(called).OrderBy(t => t).ToList();
         claimer.AddMeld(new Meld(kind, tiles, IsOpen: true, FromSeat: LastDiscardSeat, CalledTile: called));
+        NoteCallMade();
 
         CurrentSeat = seat;
         Phase = TurnPhase.Discard;
@@ -399,7 +541,11 @@ public sealed class Round
         }
 
         var counts = CurrentPlayer.ConcealedCounts();
-        return TileKind.All().Where(k => counts[k] == 4).ToList();
+        var fours = TileKind.All().Where(k => counts[k] == 4);
+        var player = CurrentPlayer;
+        return player.IsRiichi
+            ? fours.Where(k => KanKeepsWaits(player, k)).ToList()
+            : fours.ToList();
     }
 
     /// <summary>Кан з Пона: є відкритий Пон і четверта така сама кістка в руці.</summary>
@@ -431,6 +577,7 @@ public sealed class Round
         var tiles = PickTiles(player, kind, 4);
         player.RemoveTiles(tiles);
         player.AddMeld(new Meld(MeldKind.Kan, tiles.OrderBy(t => t).ToList(), IsOpen: false));
+        NoteCallMade();
         DrawRinshanFor(player);
     }
 
@@ -448,6 +595,7 @@ public sealed class Round
         player.RemoveTiles(new[] { extra });
         var kan = pon with { Kind = MeldKind.Kan, Tiles = pon.Tiles.Append(extra).OrderBy(t => t).ToList() };
         player.ReplaceMeld(pon, kan);
+        NoteCallMade();
         DrawRinshanFor(player);
     }
 
@@ -476,11 +624,18 @@ public sealed class Round
         }
 
         ClearReactions();
+        _pendingRiichiSeat = null;
         Result = result;
         Phase = TurnPhase.Ended;
     }
 
     private void AdvanceAfterDiscard()
+    {
+        FinalizePendingRiichi();
+        AdvanceTurn();
+    }
+
+    private void AdvanceTurn()
     {
         if (Wall.IsExhausted)
         {

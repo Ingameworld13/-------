@@ -1,0 +1,89 @@
+namespace Ipatsu.Core;
+
+public enum PlayerKind
+{
+    Human,
+    Bot,
+}
+
+/// <summary>Гравець за столом: рука, скид, злиття та очки.</summary>
+public sealed class Player
+{
+    private readonly List<Tile> _hand = new();
+    private readonly List<Discard> _discards = new();
+    private readonly List<Meld> _melds = new();
+
+    public Player(int seat, string name, PlayerKind kind, int points)
+    {
+        if (seat is < 0 or >= Round.PlayerCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(seat), seat, "Місце має бути 0..3.");
+        }
+
+        Seat = seat;
+        Name = name;
+        Kind = kind;
+        Points = points;
+    }
+
+    /// <summary>Місце за столом 0..3. Хід іде за зростанням номера місця.</summary>
+    public int Seat { get; }
+
+    public string Name { get; }
+
+    public PlayerKind Kind { get; }
+
+    public bool IsHuman => Kind == PlayerKind.Human;
+
+    public int Points { get; internal set; }
+
+    /// <summary>Рука (відсортована). Кількість кісток: 13, а після добору — 14.</summary>
+    public IReadOnlyList<Tile> Hand => _hand;
+
+    /// <summary>Остання взята зі стіни кістка (null, якщо після скиду або під час роздачі).</summary>
+    public Tile? LastDraw { get; private set; }
+
+    /// <summary>Скид — видимий усім.</summary>
+    public IReadOnlyList<Discard> Discards => _discards;
+
+    /// <summary>Злиття — видимі всім.</summary>
+    public IReadOnlyList<Meld> Melds => _melds;
+
+    /// <summary>Комбінація закрита, якщо немає відкритих злиттів (закритий кан не рахується).</summary>
+    public bool IsHandClosed => _melds.All(m => !m.IsOpen);
+
+    public bool HasTile(Tile tile) => _hand.Any(t => t.Id == tile.Id);
+
+    internal void Receive(Tile tile, bool isDraw)
+    {
+        _hand.Add(tile);
+        _hand.Sort();
+        LastDraw = isDraw ? tile : null;
+    }
+
+    internal Discard DiscardFromHand(Tile tile)
+    {
+        var index = _hand.FindIndex(t => t.Id == tile.Id);
+        if (index < 0)
+        {
+            throw new ArgumentException($"Кістки {tile} немає в руці гравця {Name}.", nameof(tile));
+        }
+
+        var discard = new Discard(_hand[index]);
+        _hand.RemoveAt(index);
+        _discards.Add(discard);
+        LastDraw = null;
+        return discard;
+    }
+
+    internal void AddMeld(Meld meld) => _melds.Add(meld);
+
+    /// <summary>Очищає руку, скид і злиття перед новим раундом (очки зберігаються).</summary>
+    internal void ResetForRound()
+    {
+        _hand.Clear();
+        _discards.Clear();
+        _melds.Clear();
+        LastDraw = null;
+    }
+}

@@ -16,7 +16,8 @@ public enum MeldKind
 /// <param name="Tiles">Кістки набору (3 або 4).</param>
 /// <param name="IsOpen">Чи відкрите злиття (зроблене крадіжкою).</param>
 /// <param name="FromSeat">Місце гравця, в якого вкрадено кістку (для закритого кану — null).</param>
-public sealed record Meld(MeldKind Kind, IReadOnlyList<Tile> Tiles, bool IsOpen, int? FromSeat = null);
+/// <param name="CalledTile">Вкрадена кістка (для закритого кану — null).</param>
+public sealed record Meld(MeldKind Kind, IReadOnlyList<Tile> Tiles, bool IsOpen, int? FromSeat = null, Tile? CalledTile = null);
 
 /// <summary>Кістка у скиді гравця.</summary>
 public sealed class Discard

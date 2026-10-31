@@ -78,6 +78,37 @@ public sealed class Player
 
     internal void AddMeld(Meld meld) => _melds.Add(meld);
 
+    internal void ReplaceMeld(Meld oldMeld, Meld newMeld)
+    {
+        var index = _melds.IndexOf(oldMeld);
+        if (index < 0)
+        {
+            throw new ArgumentException("Такого злиття немає.", nameof(oldMeld));
+        }
+
+        _melds[index] = newMeld;
+    }
+
+    internal void RemoveTiles(IEnumerable<Tile> tiles)
+    {
+        foreach (var tile in tiles)
+        {
+            var index = _hand.FindIndex(t => t.Id == tile.Id);
+            if (index < 0)
+            {
+                throw new ArgumentException($"Кістки {tile} немає в руці гравця {Name}.", nameof(tiles));
+            }
+
+            _hand.RemoveAt(index);
+        }
+    }
+
+    /// <summary>Приховані кістки руки у вигляді лічильників (для аналізу).</summary>
+    public TileCounts ConcealedCounts() => TileCounts.From(_hand);
+
+    /// <summary>Кістки, що лежать у злиттях.</summary>
+    public TileCounts MeldedCounts() => new(_melds.SelectMany(m => m.Tiles).Select(t => t.Kind));
+
     /// <summary>Очищає руку, скид і злиття перед новим раундом (очки зберігаються).</summary>
     internal void ResetForRound()
     {

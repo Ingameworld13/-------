@@ -9,4 +9,12 @@ public enum RoundOutcome
     ExhaustiveDraw,
 }
 
-public sealed record RoundResult(RoundOutcome Outcome, int? WinnerSeat = null);
+/// <param name="Outcome">Чим закінчився раунд.</param>
+/// <param name="WinnerSeat">Місце переможця (для нічиї — null).</param>
+/// <param name="FromSeat">Для Рон — місце гравця, що скинув виграшну кістку; для Цумо та нічиї — null.</param>
+/// <param name="WinningTile">Виграшна кістка (якщо відома).</param>
+public sealed record RoundResult(
+    RoundOutcome Outcome,
+    int? WinnerSeat = null,
+    int? FromSeat = null,
+    Tile? WinningTile = null);

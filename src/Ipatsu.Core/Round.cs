@@ -5,22 +5,31 @@ public enum TurnPhase
     /// <summary>Поточний гравець має взяти кістку зі стіни.</summary>
     Draw,
 
-    /// <summary>Поточний гравець має скинути кістку.</summary>
+    /// <summary>Поточний гравець має скинути кістку (або оголосити Кан / Цумо).</summary>
     Discard,
+
+    /// <summary>Інші гравці вирішують, чи реагувати на скинуту кістку (Ти, Пон, Кан, Рон).</summary>
+    Reaction,
 
     /// <summary>Раунд завершено.</summary>
     Ended,
 }
 
-/// <summary>Один раунд: роздача, черга ходу, добір та скид. Крадіжки й перемоги підключаються окремими розділами.</summary>
+/// <summary>
+/// Один раунд: роздача, черга ходу, добір, скид, крадіжки (Ти, Пон, Кан) та закінчення.
+/// Перемога Рон/Цумо підключається через <see cref="RonEvaluator"/> і <see cref="EndWithWin"/>.
+/// </summary>
 public sealed class Round
 {
     public const int PlayerCount = 4;
     public const int HandSize = 13;
 
+    private readonly Random _random;
+    private readonly Dictionary<int, ReactionOptions> _pending = new();
+    private readonly Dictionary<int, Reaction> _submitted = new();
     private bool _dealt;
 
-    public Round(IReadOnlyList<Player> players, Wall wall, int dealerSeat, TileKind roundWind)
+    public Round(IReadOnlyList<Player> players, Wall wall, int dealerSeat, TileKind roundWind, Random? random = null)
     {
         ArgumentNullException.ThrowIfNull(players);
         ArgumentNullException.ThrowIfNull(wall);
@@ -46,6 +55,7 @@ public sealed class Round
         RoundWind = roundWind;
         CurrentSeat = dealerSeat;
         Phase = TurnPhase.Draw;
+        _random = random ?? new Random();
     }
 
     public IReadOnlyList<Player> Players { get; }
@@ -66,10 +76,19 @@ public sealed class Round
 
     public Player CurrentPlayer => Players[CurrentSeat];
 
-    /// <summary>Остання скинута кістка та місце гравця, який її скинув (для реакцій: Ти, Пон, Кан, Рон).</summary>
+    /// <summary>Остання скинута кістка та місце гравця, який її скинув.</summary>
     public Discard? LastDiscard { get; private set; }
 
     public int? LastDiscardSeat { get; private set; }
+
+    /// <summary>
+    /// Перевірка, чи може гравець (місце) оголосити Рон на <see cref="LastDiscard"/> (повна рука + хоча б одне яку).
+    /// Якщо не задано, Рон недоступний. Підключається правилами перемоги.
+    /// </summary>
+    public Func<Round, int, bool>? RonEvaluator { get; set; }
+
+    /// <summary>Гравці, які можуть відреагувати на останній скид, і їхні варіанти (фаза Reaction).</summary>
+    public IReadOnlyDictionary<int, ReactionOptions> PendingReactions => _pending;
 
     public bool IsDealer(int seat) => seat == DealerSeat;
 
@@ -85,6 +104,8 @@ public sealed class Round
 
     /// <summary>Гравець ліворуч — той, хто ходить безпосередньо перед вами. Тільки в нього можна красти кістку для Ти.</summary>
     public static int LeftOf(int seat) => (seat + PlayerCount - 1) % PlayerCount;
+
+    // ---------- Роздача, добір, скид ----------
 
     /// <summary>Роздача: по 13 кісток кожному (починаючи з дилера), дилер бере 14-ту й ходить першим.</summary>
     public void Deal()
@@ -109,6 +130,14 @@ public sealed class Round
         Phase = TurnPhase.Discard;
     }
 
+    /// <summary>Починає раунд з уже підготовленими руками (для тестів і відновлення збережених партій).</summary>
+    internal void StartFromPreparedHands(int currentSeat, TurnPhase phase)
+    {
+        _dealt = true;
+        CurrentSeat = currentSeat;
+        Phase = phase;
+    }
+
     /// <summary>Поточний гравець бере кістку зі стіни.</summary>
     public Tile Draw()
     {
@@ -121,32 +150,25 @@ public sealed class Round
         return tile;
     }
 
-    /// <summary>Поточний гравець скидає кістку. Якщо стіна порожня — нічия, інакше хід переходить далі.</summary>
+    /// <summary>
+    /// Поточний гравець скидає кістку. Далі або відкривається вікно реакції (Ти, Пон, Кан, Рон),
+    /// або, якщо ніхто не може відреагувати, хід переходить далі (чи нічия, якщо стіна порожня).
+    /// </summary>
     public Discard DiscardTile(Tile tile)
     {
         RequireDealt();
         RequirePhase(TurnPhase.Discard);
 
+        var discardSeat = CurrentSeat;
         var discard = CurrentPlayer.DiscardFromHand(tile);
         LastDiscard = discard;
-        LastDiscardSeat = CurrentSeat;
-
-        if (Wall.IsExhausted)
-        {
-            EndWithExhaustiveDraw();
-        }
-        else
-        {
-            CurrentSeat = NextSeat(CurrentSeat);
-            Phase = TurnPhase.Draw;
-        }
-
+        LastDiscardSeat = discardSeat;
+        BeginReactions();
         return discard;
     }
 
     /// <summary>
-    /// Передати хід гравцеві після крадіжки (Ти, Пон, Кан): він не бере кістку, а одразу скидає.
-    /// Гравці між ним і попереднім ходом пропускаються.
+    /// Передати хід гравцеві без добору (він скидає одразу). Скасовує вікно реакції.
     /// </summary>
     public void TurnTo(int seat)
     {
@@ -157,14 +179,291 @@ public sealed class Round
             throw new InvalidOperationException("Раунд уже завершено.");
         }
 
+        ClearReactions();
         CurrentSeat = seat;
         Phase = TurnPhase.Discard;
     }
 
-    public void EndWithWin(int winnerSeat)
+    // ---------- Реакції на скид ----------
+
+    public ReactionOptions GetReactionOptions(int seat) =>
+        _pending.TryGetValue(seat, out var options) ? options : ReactionOptions.None;
+
+    /// <summary>
+    /// Гравець обирає реакцію (у т. ч. Pass). Коли відповіли всі, хто може реагувати, реакції розв'язуються автоматично.
+    /// </summary>
+    public void SubmitReaction(int seat, Reaction reaction)
+    {
+        ArgumentNullException.ThrowIfNull(reaction);
+        RequirePhase(TurnPhase.Reaction);
+
+        if (!_pending.TryGetValue(seat, out var options))
+        {
+            throw new ArgumentException($"Гравець на місці {seat} не може реагувати на цей скид.", nameof(seat));
+        }
+
+        if (_submitted.ContainsKey(seat))
+        {
+            throw new InvalidOperationException($"Гравець на місці {seat} уже відповів.");
+        }
+
+        if (!options.Allows(reaction))
+        {
+            throw new ArgumentException($"Дія {reaction.Type} зараз недоступна.", nameof(reaction));
+        }
+
+        _submitted[seat] = reaction;
+        if (_submitted.Count == _pending.Count)
+        {
+            ResolveReactions();
+        }
+    }
+
+    /// <summary>
+    /// Розв'язує реакції за пріоритетом Рон &gt; Пон/Кан &gt; Ти. Хто не встиг відповісти (таймер), той пасує.
+    /// Кілька Рон: перевага гравцеві-людині, якщо він встиг оголосити; інакше переможець визначається випадково.
+    /// </summary>
+    public void ResolveReactions()
+    {
+        RequirePhase(TurnPhase.Reaction);
+
+        var discarderSeat = LastDiscardSeat!.Value;
+        var tile = LastDiscard!.Tile;
+        var claims = _submitted
+            .Where(kv => kv.Value.Type != ReactionType.Pass)
+            .OrderBy(kv => (kv.Key - discarderSeat + PlayerCount) % PlayerCount)
+            .ToList();
+        ClearReactions();
+
+        var rons = claims.Where(c => c.Value.Type == ReactionType.Ron).Select(c => c.Key).ToList();
+        if (rons.Count > 0)
+        {
+            var humans = rons.Where(s => Players[s].IsHuman).ToList();
+            var winner = humans.Count > 0 ? humans[0] : rons[_random.Next(rons.Count)];
+            EndWithWin(winner, discarderSeat, tile);
+            return;
+        }
+
+        var strong = claims.FirstOrDefault(c => c.Value.Type is ReactionType.Pon or ReactionType.Kan);
+        if (strong.Value is not null)
+        {
+            ExecuteCall(strong.Key, strong.Value);
+            return;
+        }
+
+        var chi = claims.FirstOrDefault(c => c.Value.Type == ReactionType.Chi);
+        if (chi.Value is not null)
+        {
+            ExecuteCall(chi.Key, chi.Value);
+            return;
+        }
+
+        AdvanceAfterDiscard();
+    }
+
+    private void BeginReactions()
+    {
+        ClearReactions();
+        var discarderSeat = LastDiscardSeat!.Value;
+        for (var seat = 0; seat < PlayerCount; seat++)
+        {
+            if (seat == discarderSeat)
+            {
+                continue;
+            }
+
+            var options = BuildOptions(seat, discarderSeat);
+            if (options.Any)
+            {
+                _pending[seat] = options;
+            }
+        }
+
+        if (_pending.Count > 0)
+        {
+            Phase = TurnPhase.Reaction;
+        }
+        else
+        {
+            AdvanceAfterDiscard();
+        }
+    }
+
+    private ReactionOptions BuildOptions(int seat, int discarderSeat)
+    {
+        var kind = LastDiscard!.Tile.Kind;
+        var counts = Players[seat].ConcealedCounts();
+        var chi = new List<ChiOption>();
+        var canPon = false;
+        var canKan = false;
+
+        // Після останньої кістки зі стіни красти заборонено — залишається тільки Рон.
+        if (!Wall.IsExhausted)
+        {
+            if (seat == NextSeat(discarderSeat))
+            {
+                chi = ChiOptions(counts, kind);
+            }
+
+            canPon = counts[kind] >= 2;
+            canKan = counts[kind] >= 3 && CanDrawRinshan;
+        }
+
+        var canRon = RonEvaluator?.Invoke(this, seat) ?? false;
+        return new ReactionOptions(chi, canPon, canKan, canRon);
+    }
+
+    private static List<ChiOption> ChiOptions(TileCounts hand, TileKind discarded)
+    {
+        var options = new List<ChiOption>();
+        if (!discarded.IsNumbered)
+        {
+            return options;
+        }
+
+        var v = discarded.Value;
+        foreach (var (a, b) in new[] { (v - 2, v - 1), (v - 1, v + 1), (v + 1, v + 2) })
+        {
+            if (a < 1 || b > 9)
+            {
+                continue;
+            }
+
+            var kindA = new TileKind(discarded.Suit, a);
+            var kindB = new TileKind(discarded.Suit, b);
+            if (hand[kindA] > 0 && hand[kindB] > 0)
+            {
+                options.Add(new ChiOption(kindA, kindB));
+            }
+        }
+
+        return options;
+    }
+
+    private void ExecuteCall(int seat, Reaction reaction)
+    {
+        var claimer = Players[seat];
+        var discard = LastDiscard!;
+        var called = discard.Tile;
+        List<Tile> own;
+        MeldKind kind;
+
+        switch (reaction.Type)
+        {
+            case ReactionType.Chi:
+                own = new List<Tile>
+                {
+                    PickTiles(claimer, reaction.A!.Value, 1)[0],
+                    PickTiles(claimer, reaction.B!.Value, 1)[0],
+                };
+                kind = MeldKind.Chi;
+                break;
+            case ReactionType.Pon:
+                own = PickTiles(claimer, called.Kind, 2);
+                kind = MeldKind.Pon;
+                break;
+            case ReactionType.Kan:
+                own = PickTiles(claimer, called.Kind, 3);
+                kind = MeldKind.Kan;
+                break;
+            default:
+                throw new InvalidOperationException($"Дія {reaction.Type} не є крадіжкою.");
+        }
+
+        claimer.RemoveTiles(own);
+        discard.Called = true;
+        var tiles = own.Append(called).OrderBy(t => t).ToList();
+        claimer.AddMeld(new Meld(kind, tiles, IsOpen: true, FromSeat: LastDiscardSeat, CalledTile: called));
+
+        CurrentSeat = seat;
+        Phase = TurnPhase.Discard;
+        if (kind == MeldKind.Kan)
+        {
+            DrawRinshanFor(claimer);
+        }
+    }
+
+    // ---------- Кан зі свого ходу ----------
+
+    private bool CanDrawRinshan => Wall.RinshanDrawn < Wall.MaxRinshanTiles && !Wall.IsExhausted;
+
+    private bool CanDeclareKanNow =>
+        _dealt && Phase == TurnPhase.Discard && CurrentPlayer.LastDraw is not null && CanDrawRinshan;
+
+    /// <summary>Закритий Кан: у руці є 4 однакові кістки (тільки після добору в свій хід).</summary>
+    public IReadOnlyList<TileKind> ClosedKanOptions()
+    {
+        if (!CanDeclareKanNow)
+        {
+            return Array.Empty<TileKind>();
+        }
+
+        var counts = CurrentPlayer.ConcealedCounts();
+        return TileKind.All().Where(k => counts[k] == 4).ToList();
+    }
+
+    /// <summary>Кан з Пона: є відкритий Пон і четверта така сама кістка в руці.</summary>
+    public IReadOnlyList<TileKind> AddedKanOptions()
+    {
+        if (!CanDeclareKanNow)
+        {
+            return Array.Empty<TileKind>();
+        }
+
+        var player = CurrentPlayer;
+        return player.Melds
+            .Where(m => m.Kind == MeldKind.Pon)
+            .Select(m => m.Tiles[0].Kind)
+            .Where(k => player.Hand.Any(t => t.Kind == k))
+            .Distinct()
+            .ToList();
+    }
+
+    /// <summary>Оголосити закритий Кан: рука лишається закритою, відкривається нова дора, береться кістка з мертвої стіни.</summary>
+    public void DeclareClosedKan(TileKind kind)
+    {
+        if (!ClosedKanOptions().Contains(kind))
+        {
+            throw new InvalidOperationException($"Закритий Кан {kind} зараз неможливий.");
+        }
+
+        var player = CurrentPlayer;
+        var tiles = PickTiles(player, kind, 4);
+        player.RemoveTiles(tiles);
+        player.AddMeld(new Meld(MeldKind.Kan, tiles.OrderBy(t => t).ToList(), IsOpen: false));
+        DrawRinshanFor(player);
+    }
+
+    /// <summary>Оголосити Кан з відкритого Пона четвертою кісткою з руки.</summary>
+    public void DeclareAddedKan(TileKind kind)
+    {
+        if (!AddedKanOptions().Contains(kind))
+        {
+            throw new InvalidOperationException($"Кан з Пона {kind} зараз неможливий.");
+        }
+
+        var player = CurrentPlayer;
+        var pon = player.Melds.First(m => m.Kind == MeldKind.Pon && m.Tiles[0].Kind == kind);
+        var extra = PickTiles(player, kind, 1)[0];
+        player.RemoveTiles(new[] { extra });
+        var kan = pon with { Kind = MeldKind.Kan, Tiles = pon.Tiles.Append(extra).OrderBy(t => t).ToList() };
+        player.ReplaceMeld(pon, kan);
+        DrawRinshanFor(player);
+    }
+
+    private void DrawRinshanFor(Player player)
+    {
+        Wall.RevealNextDora();
+        player.Receive(Wall.DrawRinshan(), isDraw: true);
+    }
+
+    // ---------- Завершення ----------
+
+    /// <summary>Завершує раунд перемогою. <paramref name="fromSeat"/> — хто скинув кістку (Рон); null для Цумо.</summary>
+    public void EndWithWin(int winnerSeat, int? fromSeat = null, Tile? winningTile = null)
     {
         CheckSeat(winnerSeat);
-        End(new RoundResult(RoundOutcome.Win, winnerSeat));
+        End(new RoundResult(RoundOutcome.Win, winnerSeat, fromSeat, winningTile));
     }
 
     public void EndWithExhaustiveDraw() => End(new RoundResult(RoundOutcome.ExhaustiveDraw));
@@ -176,8 +475,40 @@ public sealed class Round
             throw new InvalidOperationException("Раунд уже завершено.");
         }
 
+        ClearReactions();
         Result = result;
         Phase = TurnPhase.Ended;
+    }
+
+    private void AdvanceAfterDiscard()
+    {
+        if (Wall.IsExhausted)
+        {
+            EndWithExhaustiveDraw();
+        }
+        else
+        {
+            CurrentSeat = NextSeat(LastDiscardSeat!.Value);
+            Phase = TurnPhase.Draw;
+        }
+    }
+
+    private void ClearReactions()
+    {
+        _pending.Clear();
+        _submitted.Clear();
+    }
+
+    /// <summary>Бере з руки <paramref name="count"/> кісток виду; звичайні кістки раніше за червоні п'ятірки.</summary>
+    private static List<Tile> PickTiles(Player player, TileKind kind, int count)
+    {
+        var tiles = player.Hand.Where(t => t.Kind == kind).OrderBy(t => t.IsRed).Take(count).ToList();
+        if (tiles.Count != count)
+        {
+            throw new InvalidOperationException($"У руці гравця {player.Name} немає {count} кісток {kind}.");
+        }
+
+        return tiles;
     }
 
     private void RequireDealt()

@@ -4,6 +4,15 @@ namespace Ipatsu.Tests;
 
 public class RoundTests
 {
+    /// <summary>Якщо після скиду відкрилось вікно реакції, усі пасують.</summary>
+    private static void Settle(Round round)
+    {
+        if (round.Phase == TurnPhase.Reaction)
+        {
+            round.ResolveReactions();
+        }
+    }
+
     private static Round CreateRound(int dealerSeat = 0, int seed = 1)
     {
         var players = Enumerable.Range(0, 4)
@@ -81,6 +90,7 @@ public class RoundTests
         var tile = round.CurrentPlayer.Hand[0];
 
         var discard = round.DiscardTile(tile);
+        Settle(round);
 
         Assert.Equal(tile, discard.Tile);
         Assert.Equal(13, round.Players[3].Hand.Count);
@@ -114,12 +124,14 @@ public class RoundTests
         var round = CreateRound();
         round.Deal();
         round.DiscardTile(round.CurrentPlayer.Hand[0]);
+        Settle(round);
 
         round.TurnTo(2);
 
         Assert.Equal(2, round.CurrentSeat);
         Assert.Equal(TurnPhase.Discard, round.Phase);
         round.DiscardTile(round.CurrentPlayer.Hand[0]);
+        Settle(round);
         Assert.Equal(3, round.CurrentSeat);
         Assert.Equal(TurnPhase.Draw, round.Phase);
     }
@@ -141,6 +153,7 @@ public class RoundTests
             }
 
             round.DiscardTile(round.CurrentPlayer.Hand[^1]);
+            Settle(round);
             discards++;
         }
 

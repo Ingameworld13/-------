@@ -79,7 +79,7 @@ public sealed class Match
         }
 
         var wall = new Wall(TileSet.CreateFullSet(Settings.RedFives), _random);
-        var round = new Round(Players, wall, DealerSeat, RoundWind);
+        var round = new Round(Players, wall, DealerSeat, RoundWind, _random);
         round.Deal();
         CurrentRound = round;
         return round;

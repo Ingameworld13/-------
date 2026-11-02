@@ -147,7 +147,12 @@ public sealed class Round
 
         var tile = Wall.DrawLive();
         CurrentPlayer.Receive(tile, isDraw: true);
-        CurrentPlayer.TemporaryFuriten = false;
+        // Після Риити пропущений Рон діє до кінця раунду (постійна фурітен); інакше — лише до власного ходу.
+        if (!CurrentPlayer.IsRiichi)
+        {
+            CurrentPlayer.TemporaryFuriten = false;
+        }
+
         Phase = TurnPhase.Discard;
         return tile;
     }

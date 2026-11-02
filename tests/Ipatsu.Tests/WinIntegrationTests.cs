@@ -178,7 +178,6 @@ public class WinIntegrationTests
         DiscardFive(round);
         Assert.True(round.GetReactionOptions(2).CanRon);
 
-        round.SubmitReaction(1, Reaction.Pass);
         round.SubmitReaction(2, Reaction.Pass);
         round.Draw();
         round.DiscardTile(round.Players[1].Hand.First(t => t.Kind == K("5s")));

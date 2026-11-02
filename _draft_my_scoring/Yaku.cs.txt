@@ -1,0 +1,130 @@
+namespace Ipatsu.Core;
+
+public enum Yaku
+{
+    // 1+ хан
+    Riichi,
+    DoubleRiichi,
+    Ippatsu,
+    MenzenTsumo,
+    Tanyao,
+    Pinfu,
+    Iipeikou,
+    YakuhaiWhite,
+    YakuhaiGreen,
+    YakuhaiRed,
+    YakuhaiSeatWind,
+    YakuhaiRoundWind,
+    Haitei,
+    Houtei,
+    Rinshan,
+    Chiitoitsu,
+    Toitoi,
+    Sanankou,
+    Sankantsu,
+    SanshokuDoukou,
+    SanshokuDoujun,
+    Ittsu,
+    Chanta,
+    Honroutou,
+    Shousangen,
+    Honitsu,
+    Junchan,
+    Ryanpeikou,
+    Chinitsu,
+
+    // ятьюмани (мають бути в кінці)
+    KokushiMusou,
+    Suuankou,
+    Daisangen,
+    Shousuushii,
+    Daisuushii,
+    Tsuuiisou,
+    Ryuuiisou,
+    Chinroutou,
+    ChuurenPoutou,
+    Suukantsu,
+    Tenhou,
+    Chiihou,
+}
+
+public static class YakuInfo
+{
+    public static bool IsYakuman(this Yaku yaku) => yaku >= Yaku.KokushiMusou;
+
+    public static string DisplayName(this Yaku yaku) => yaku switch
+    {
+        Yaku.Riichi => "Риити",
+        Yaku.DoubleRiichi => "Дабл-риити",
+        Yaku.Ippatsu => "Іпацу",
+        Yaku.MenzenTsumo => "Мен-цумо",
+        Yaku.Tanyao => "Тільки прості (танъяо)",
+        Yaku.Pinfu => "Пінфу",
+        Yaku.Iipeikou => "Іпейко",
+        Yaku.YakuhaiWhite => "Білий дракон",
+        Yaku.YakuhaiGreen => "Зелений дракон",
+        Yaku.YakuhaiRed => "Червоний дракон",
+        Yaku.YakuhaiSeatWind => "Вітер гравця",
+        Yaku.YakuhaiRoundWind => "Вітер раунду",
+        Yaku.Haitei => "Хайтей (остання кістка стіни)",
+        Yaku.Houtei => "Хоутей (остання скинута кістка)",
+        Yaku.Rinshan => "Ринсян (кістка після Кану)",
+        Yaku.Chiitoitsu => "Сім пар",
+        Yaku.Toitoi => "Тойтой",
+        Yaku.Sanankou => "Саннанко (три закриті Пони)",
+        Yaku.Sankantsu => "Санканцу (три Кани)",
+        Yaku.SanshokuDoukou => "Саншоку докоу",
+        Yaku.SanshokuDoujun => "Саншоку дзюнь",
+        Yaku.Ittsu => "Ітцу",
+        Yaku.Chanta => "Чанта",
+        Yaku.Honroutou => "Хонроуто",
+        Yaku.Shousangen => "Сьосянген",
+        Yaku.Honitsu => "Хоніцу",
+        Yaku.Junchan => "Джунчан",
+        Yaku.Ryanpeikou => "Рянпейко",
+        Yaku.Chinitsu => "Чиніцу",
+        Yaku.KokushiMusou => "Тринадцять сиріт",
+        Yaku.Suuankou => "Сууанко",
+        Yaku.Daisangen => "Дайсянген",
+        Yaku.Shousuushii => "Сьосусі",
+        Yaku.Daisuushii => "Дайсусі",
+        Yaku.Tsuuiisou => "Цуїсо",
+        Yaku.Ryuuiisou => "Рюїсо",
+        Yaku.Chinroutou => "Чінроуто",
+        Yaku.ChuurenPoutou => "Чурен пото",
+        Yaku.Suukantsu => "Сууканцу",
+        Yaku.Tenhou => "Тенхо",
+        Yaku.Chiihou => "Чіхо",
+        _ => yaku.ToString(),
+    };
+}
+
+public sealed record YakuEntry(Yaku Yaku, int Han);
+
+/// <summary>Результат підрахунку виграшної руки.</summary>
+/// <param name="Shape">Форма руки (стандартна, сім пар, тринадцять сиріт).</param>
+/// <param name="Entries">Яку з хан (для ятьюманів — по 13).</param>
+/// <param name="YakuHan">Сума хан від яку (без дори).</param>
+/// <param name="Dora">Хани від дори.</param>
+/// <param name="UraDora">Хани від ура-дори (тільки при Риити).</param>
+/// <param name="RedFives">Хани від червоних п'ятірок.</param>
+/// <param name="Han">Усього хан.</param>
+/// <param name="Fu">Фу (для ятьюмана 0).</param>
+/// <param name="YakumanCount">Скільки ятьюманів (0 — звичайна рука).</param>
+/// <param name="BasePoints">Базові очки для розрахунку виплат.</param>
+/// <param name="Limit">Назва ліміту (манган, ханеман тощо) або null.</param>
+public sealed record WinResult(
+    WinShape Shape,
+    IReadOnlyList<YakuEntry> Entries,
+    int YakuHan,
+    int Dora,
+    int UraDora,
+    int RedFives,
+    int Han,
+    int Fu,
+    int YakumanCount,
+    int BasePoints,
+    string? Limit)
+{
+    public bool IsYakuman => YakumanCount > 0;
+}

@@ -80,6 +80,7 @@ public sealed class Match
 
         var wall = new Wall(TileSet.CreateFullSet(Settings.RedFives), _random);
         var round = new Round(Players, wall, DealerSeat, RoundWind, _random);
+        round.Kuitan = Settings.Kuitan;
         round.Deal();
         CurrentRound = round;
         return round;
@@ -100,6 +101,8 @@ public sealed class Match
         {
             throw new InvalidOperationException("Партію завершено.");
         }
+
+        pointDeltas ??= result.PointDeltas;
 
         if (pointDeltas is not null)
         {

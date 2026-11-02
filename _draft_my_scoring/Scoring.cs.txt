@@ -1,0 +1,122 @@
+namespace Ipatsu.Core;
+
+/// <summary>Базові очки, виплати за перемогу та за нічию.</summary>
+public static class Scoring
+{
+    /// <summary>
+    /// Базові очки за ханами та фу: фу × 2^(хани+2), але не більше мангану (2000);
+    /// 6–7 хан — ханеман, 8–10 — байман, 11–12 — санбайман, 13+ — кадзое-ятьюман; ятьюман = 8000.
+    /// </summary>
+    public static (int Base, string? Limit) BasePoints(int han, int fu, int yakumanCount)
+    {
+        if (yakumanCount > 0)
+        {
+            return (8000 * yakumanCount, "Ятьюман");
+        }
+
+        if (han >= 13)
+        {
+            return (8000, "Кадзое-ятьюман");
+        }
+
+        if (han >= 11)
+        {
+            return (6000, "Санбайман");
+        }
+
+        if (han >= 8)
+        {
+            return (4000, "Байман");
+        }
+
+        if (han >= 6)
+        {
+            return (3000, "Ханеман");
+        }
+
+        var basePoints = fu * (1 << (han + 2));
+        return basePoints >= 2000 ? (2000, "Манган") : (basePoints, null);
+    }
+
+    private static int CeilTo100(int value) => (value + 99) / 100 * 100;
+
+    /// <summary>
+    /// Зміни очок за місцями після перемоги. Рон: платить той, хто скинув (дилер отримує ×6, інші ×4 від базових).
+    /// Цумо: дилер отримує ×2 від кожного, інші — ×2 від дилера і ×1 від решти. Переможець забирає ставки Риити.
+    /// </summary>
+    public static int[] Payments(WinResult win, int winnerSeat, int? fromSeat, int dealerSeat, int riichiSticks)
+    {
+        var deltas = new int[Round.PlayerCount];
+        var winnerIsDealer = winnerSeat == dealerSeat;
+        var basePoints = win.BasePoints;
+
+        if (fromSeat is { } payer)
+        {
+            var amount = CeilTo100(basePoints * (winnerIsDealer ? 6 : 4));
+            deltas[payer] -= amount;
+            deltas[winnerSeat] += amount;
+        }
+        else
+        {
+            for (var seat = 0; seat < Round.PlayerCount; seat++)
+            {
+                if (seat == winnerSeat)
+                {
+                    continue;
+                }
+
+                var multiplier = winnerIsDealer || seat == dealerSeat ? 2 : 1;
+                var amount = CeilTo100(basePoints * multiplier);
+                deltas[seat] -= amount;
+                deltas[winnerSeat] += amount;
+            }
+        }
+
+        deltas[winnerSeat] += riichiSticks * Round.RiichiStake;
+        return deltas;
+    }
+
+    /// <summary>
+    /// Виплати при нічиї: неготові платять готовим, загальний банк 3000.
+    /// 1 готовий: +3000 (по 1000 від кожного); 2 готових: +1500 кожному, неготові −1500; 3 готових: +1000, неготовий −3000;
+    /// ніхто або всі готові — без змін.
+    /// </summary>
+    public static int[] ExhaustiveDrawPayments(IReadOnlyList<bool> tenpai)
+    {
+        var deltas = new int[Round.PlayerCount];
+        var ready = tenpai.Count(t => t);
+        if (ready is 0 or Round.PlayerCount)
+        {
+            return deltas;
+        }
+
+        var gain = 3000 / ready;
+        var loss = 3000 / (Round.PlayerCount - ready);
+        for (var seat = 0; seat < Round.PlayerCount; seat++)
+        {
+            deltas[seat] = tenpai[seat] ? gain : -loss;
+        }
+
+        return deltas;
+    }
+
+    /// <summary>
+    /// Зміни очок за завершений раунд: виплати за перемогу (якщо відомий підрахунок) або за нічию.
+    /// Для перемоги без підрахунку повертає null.
+    /// </summary>
+    public static int[]? RoundDeltas(Round round)
+    {
+        var result = round.Result ?? throw new InvalidOperationException("Раунд ще не завершено.");
+        if (result.Outcome == RoundOutcome.Win)
+        {
+            return result.Win is { } win && result.WinnerSeat is { } winner
+                ? Payments(win, winner, result.FromSeat, round.DealerSeat, round.RiichiSticks)
+                : null;
+        }
+
+        var tenpai = round.Players
+            .Select(p => HandAnalyzer.IsTenpai(p.ConcealedCounts(), p.Melds.Count, p.MeldedCounts()))
+            .ToList();
+        return ExhaustiveDrawPayments(tenpai);
+    }
+}

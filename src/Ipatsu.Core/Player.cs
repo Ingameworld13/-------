@@ -46,6 +46,12 @@ public sealed class Player
     /// <summary>Іпацу ще можливий: після Риити не було злиттів і гравець ще не скидав наступну кістку.</summary>
     public bool IppatsuEligible { get; internal set; }
 
+    /// <summary>Гравець пропустив можливий Рон і до свого наступного ходу виграти скидом не може.</summary>
+    public bool TemporaryFuriten { get; internal set; }
+
+    /// <summary>Остання взята кістка прийшла з мертвої стіни (після Кану).</summary>
+    public bool LastDrawWasRinshan { get; internal set; }
+
     /// <summary>Рука (відсортована). Кількість кісток: 13, а після добору — 14.</summary>
     public IReadOnlyList<Tile> Hand => _hand;
 
@@ -68,6 +74,7 @@ public sealed class Player
         _hand.Add(tile);
         _hand.Sort();
         LastDraw = isDraw ? tile : null;
+        LastDrawWasRinshan = false;
     }
 
     internal Discard DiscardFromHand(Tile tile)
@@ -127,6 +134,7 @@ public sealed class Player
         IsRiichi = false;
         IsDoubleRiichi = false;
         IppatsuEligible = false;
+        TemporaryFuriten = false;
         LastDraw = null;
     }
 }

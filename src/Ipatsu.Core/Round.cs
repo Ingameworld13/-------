@@ -56,6 +56,7 @@ public sealed class Round
         CurrentSeat = dealerSeat;
         Phase = TurnPhase.Draw;
         _random = random ?? new Random();
+        RonEvaluator = (round, seat) => round.CanRonSeat(seat);
     }
 
     public IReadOnlyList<Player> Players { get; }
@@ -146,6 +147,7 @@ public sealed class Round
 
         var tile = Wall.DrawLive();
         CurrentPlayer.Receive(tile, isDraw: true);
+        CurrentPlayer.TemporaryFuriten = false;
         Phase = TurnPhase.Discard;
         return tile;
     }
@@ -372,6 +374,7 @@ public sealed class Round
             .Where(kv => kv.Value.Type != ReactionType.Pass)
             .OrderBy(kv => (kv.Key - discarderSeat + PlayerCount) % PlayerCount)
             .ToList();
+        var ronCapable = _pending.Where(kv => kv.Value.CanRon).Select(kv => kv.Key).ToList();
         ClearReactions();
 
         var rons = claims.Where(c => c.Value.Type == ReactionType.Ron).Select(c => c.Key).ToList();
@@ -379,8 +382,14 @@ public sealed class Round
         {
             var humans = rons.Where(s => Players[s].IsHuman).ToList();
             var winner = humans.Count > 0 ? humans[0] : rons[_random.Next(rons.Count)];
-            EndWithWin(winner, discarderSeat, tile);
+            EndWithWin(winner, discarderSeat, tile, EvaluateWin(winner, isTsumo: false, tile));
             return;
+        }
+
+        // Хто міг оголосити Рон, але не зробив цього, до свого наступного ходу виграти скидом не може.
+        foreach (var seat in ronCapable)
+        {
+            Players[seat].TemporaryFuriten = true;
         }
 
         var strong = claims.FirstOrDefault(c => c.Value.Type is ReactionType.Pon or ReactionType.Kan);
@@ -484,6 +493,7 @@ public sealed class Round
     {
         FinalizePendingRiichi();
         var claimer = Players[seat];
+        claimer.TemporaryFuriten = false;
         var discard = LastDiscard!;
         var called = discard.Tile;
         List<Tile> own;
@@ -603,18 +613,159 @@ public sealed class Round
     {
         Wall.RevealNextDora();
         player.Receive(Wall.DrawRinshan(), isDraw: true);
+        player.LastDrawWasRinshan = true;
+    }
+
+    // ---------- Перемога ----------
+
+    /// <summary>Куітан: «Тільки прості» діє й з відкритою рукою. Встановлюється з налаштувань партії.</summary>
+    public bool Kuitan { get; set; } = true;
+
+    internal bool CanRonSeat(int seat)
+    {
+        if (LastDiscard is null || LastDiscardSeat is not { } from || seat == from)
+        {
+            return false;
+        }
+
+        return !Players[seat].TemporaryFuriten && EvaluateWin(seat, isTsumo: false, LastDiscard.Tile) is not null;
+    }
+
+    /// <summary>
+    /// Підрахунок перемоги гравця на місці <paramref name="seat"/> (Цумо — кістка вже в руці; Рон — кістка додається до руки).
+    /// Повертає null, якщо рука не виграшна або в ній немає яку.
+    /// </summary>
+    public WinScore? EvaluateWin(int seat, bool isTsumo, Tile winningTile)
+    {
+        var player = Players[seat];
+        var concealed = player.Hand.ToList();
+        if (!isTsumo)
+        {
+            if (player.ConcealedCounts()[winningTile.Kind] >= Tile.CopiesPerKind)
+            {
+                return null;
+            }
+
+            concealed.Add(winningTile);
+        }
+
+        var riichi = player.IsRiichi;
+        var firstTurn = player.Discards.Count == 0 && !AnyCallMade;
+        var context = new WinContext
+        {
+            ConcealedTiles = concealed,
+            Melds = player.Melds,
+            WinningTile = winningTile,
+            IsTsumo = isTsumo,
+            SeatWind = SeatWind(seat),
+            RoundWind = RoundWind,
+            IsDealer = seat == DealerSeat,
+            IsRiichi = riichi && !player.IsDoubleRiichi,
+            IsDoubleRiichi = player.IsDoubleRiichi,
+            IsIppatsu = riichi && player.IppatsuEligible,
+            IsHaitei = isTsumo && Wall.IsExhausted && !player.LastDrawWasRinshan,
+            IsHoutei = !isTsumo && Wall.IsExhausted,
+            IsRinshan = isTsumo && player.LastDrawWasRinshan,
+            IsTenhou = isTsumo && seat == DealerSeat && firstTurn,
+            IsChiihou = isTsumo && seat != DealerSeat && firstTurn && !player.LastDrawWasRinshan,
+            DoraKinds = Wall.DoraKinds,
+            UraDoraKinds = riichi ? Wall.UraDoraKinds : Array.Empty<TileKind>(),
+            Kuitan = Kuitan,
+        };
+        return ScoreCalculator.Evaluate(context);
+    }
+
+    /// <summary>Поточний гравець може оголосити Цумо на щойно взятій кістці.</summary>
+    public bool CanTsumo() =>
+        _dealt && Phase == TurnPhase.Discard && CurrentPlayer.LastDraw is { } drawn &&
+        EvaluateWin(CurrentSeat, isTsumo: true, drawn) is not null;
+
+    /// <summary>Оголосити Цумо: раунд завершується, платять усі троє.</summary>
+    public WinScore DeclareTsumo()
+    {
+        RequireDealt();
+        RequirePhase(TurnPhase.Discard);
+
+        if (CurrentPlayer.LastDraw is not { } tile ||
+            EvaluateWin(CurrentSeat, isTsumo: true, tile) is not { } score)
+        {
+            throw new InvalidOperationException("Цумо зараз неможливе.");
+        }
+
+        EndWithWin(CurrentSeat, fromSeat: null, tile, score);
+        return score;
+    }
+
+    private int[] ComputePointDeltas(int winner, int? fromSeat, WinScore score)
+    {
+        var deltas = new int[PlayerCount];
+        var dealerWins = winner == DealerSeat;
+        if (fromSeat is { } loser)
+        {
+            var payment = score.RonPayment(dealerWins);
+            deltas[loser] -= payment;
+            deltas[winner] += payment;
+        }
+        else
+        {
+            var (fromDealer, fromOthers) = score.TsumoPayments(dealerWins);
+            for (var seat = 0; seat < PlayerCount; seat++)
+            {
+                if (seat == winner)
+                {
+                    continue;
+                }
+
+                var payment = seat == DealerSeat ? fromDealer : fromOthers;
+                deltas[seat] -= payment;
+                deltas[winner] += payment;
+            }
+        }
+
+        // Ставки Риити забирає переможець.
+        deltas[winner] += RiichiSticks * RiichiStake;
+        return deltas;
     }
 
     // ---------- Завершення ----------
 
     /// <summary>Завершує раунд перемогою. <paramref name="fromSeat"/> — хто скинув кістку (Рон); null для Цумо.</summary>
-    public void EndWithWin(int winnerSeat, int? fromSeat = null, Tile? winningTile = null)
+    public void EndWithWin(int winnerSeat, int? fromSeat = null, Tile? winningTile = null, WinScore? score = null)
     {
         CheckSeat(winnerSeat);
-        End(new RoundResult(RoundOutcome.Win, winnerSeat, fromSeat, winningTile));
+        IReadOnlyList<int>? deltas = score is null ? null : ComputePointDeltas(winnerSeat, fromSeat, score);
+        End(new RoundResult(RoundOutcome.Win, winnerSeat, fromSeat, winningTile, score, deltas));
     }
 
-    public void EndWithExhaustiveDraw() => End(new RoundResult(RoundOutcome.ExhaustiveDraw));
+    /// <summary>
+    /// Нічия: кістки закінчились. Неготові гравці платять готовим (банк 3000): 1 готовий — +3000,
+    /// 2 готових — по +1500, 3 готових — по +1000; якщо готових немає або готові всі — очки не змінюються.
+    /// Ставки Риити при цьому не повертаються.
+    /// </summary>
+    public void EndWithExhaustiveDraw() =>
+        End(new RoundResult(RoundOutcome.ExhaustiveDraw, PointDeltas: ComputeDrawDeltas()));
+
+    private int[] ComputeDrawDeltas()
+    {
+        var tenpai = Players
+            .Select(p => HandAnalyzer.IsTenpai(p.ConcealedCounts(), p.Melds.Count, p.MeldedCounts()))
+            .ToArray();
+        var ready = tenpai.Count(t => t);
+        var deltas = new int[PlayerCount];
+        if (ready is 0 or PlayerCount)
+        {
+            return deltas;
+        }
+
+        var gain = 3000 / ready;
+        var loss = 3000 / (PlayerCount - ready);
+        for (var seat = 0; seat < PlayerCount; seat++)
+        {
+            deltas[seat] = tenpai[seat] ? gain : -loss;
+        }
+
+        return deltas;
+    }
 
     private void End(RoundResult result)
     {

@@ -30,6 +30,7 @@ public sealed class TableForm : Form
 
     private string _actionSignature = string.Empty;
     private int _sinceStepMs;
+    private bool _resultShown;
 
     public TableForm(UserSettings settings)
     {
@@ -95,6 +96,7 @@ public sealed class TableForm : Form
         _log.Items.Clear();
         _sinceStepMs = 0;
         _actionSignature = string.Empty;
+        _resultShown = false;
         _canvas.RiichiMode = false;
         _controller.StartNextRound();
         _timer.Start();
@@ -128,13 +130,40 @@ public sealed class TableForm : Form
             case ControllerState.RoundEnded:
                 _timer.Stop();
                 _next.Visible = true;
+                ShowRoundResult(matchEnded: false);
                 break;
             case ControllerState.MatchEnded:
                 _timer.Stop();
+                ShowRoundResult(matchEnded: true);
                 break;
         }
 
         Refresh2();
+    }
+
+    /// <summary>Д5. Показує результат раунду (і підсумки партії) один раз; стіл за вікном уже з відкритими руками.</summary>
+    private void ShowRoundResult(bool matchEnded)
+    {
+        if (_resultShown)
+        {
+            return;
+        }
+
+        _resultShown = true;
+        Refresh2();
+        _canvas.Update();
+
+        if (_controller.Round is { Result: { } result } round)
+        {
+            using var dialog = new RoundResultForm(_controller.Match, round, result);
+            dialog.ShowDialog(this);
+        }
+
+        if (matchEnded)
+        {
+            using var summary = new MatchResultForm(_controller.Match);
+            summary.ShowDialog(this);
+        }
     }
 
     // ---------- Дії людини ----------

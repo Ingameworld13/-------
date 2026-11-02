@@ -27,6 +27,14 @@ public class ShantenBotTests
                     {
                         round.DeclareTsumo();
                     }
+                    else if (bots[seat].ChooseKan(round, seat) is { } kan)
+                    {
+                        round.DeclareClosedKan(kan);
+                    }
+                    else if (bots[seat].ChooseRiichi(round, seat) is { } riichiTile)
+                    {
+                        round.DeclareRiichi(riichiTile);
+                    }
                     else
                     {
                         round.DiscardTile(bots[seat].ChooseDiscard(round, seat));

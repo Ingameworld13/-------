@@ -10,6 +10,7 @@ public sealed class SettingsForm : Form
     private readonly ComboBox _level = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
     private readonly CheckBox _kuitan = new() { Text = Loc.T("Куітан (прості з відкритою рукою)"), AutoSize = true };
     private readonly CheckBox _redFives = new() { Text = Loc.T("Акадора (червоні п'ятірки)"), AutoSize = true };
+    private readonly CheckBox _animations = new() { Text = Loc.T("Анімації"), AutoSize = true };
     private readonly TrackBar _botDelay = new() { Minimum = 0, Maximum = UserSettings.MaxBotDelayMs, TickFrequency = 250, SmallChange = 50, LargeChange = 250, Width = 260 };
     private readonly TrackBar _volume = new() { Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 5, LargeChange = 10, Width = 260 };
     private readonly Label _botDelayValue = new() { AutoSize = true };
@@ -19,7 +20,7 @@ public sealed class SettingsForm : Form
     {
         Result = current;
         Text = Loc.T("Налаштування");
-        ClientSize = new Size(420, 530);
+        ClientSize = new Size(420, 560);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -40,6 +41,7 @@ public sealed class SettingsForm : Form
         _level.SelectedIndex = Math.Clamp((int)current.BotLevel, 0, _level.Items.Count - 1);
         _kuitan.Checked = current.Kuitan;
         _redFives.Checked = current.RedFives;
+        _animations.Checked = current.Animations;
         _botDelay.Value = Math.Clamp(current.BotDelayMs, 0, UserSettings.MaxBotDelayMs);
         _volume.Value = Math.Clamp(current.Volume, 0, 100);
         _botDelay.ValueChanged += (_, _) => UpdateLabels();
@@ -66,6 +68,7 @@ public sealed class SettingsForm : Form
         layout.Controls.Add(new Label { Text = " ", AutoSize = true });
         layout.Controls.Add(_kuitan);
         layout.Controls.Add(_redFives);
+        layout.Controls.Add(_animations);
         layout.Controls.Add(new Label { Text = Loc.T("Складність ботів"), AutoSize = true, Margin = new Padding(3, 14, 3, 0) });
         layout.Controls.Add(_level);
         layout.Controls.Add(new Label { Text = Loc.T("Пауза між діями ботів"), AutoSize = true, Margin = new Padding(3, 14, 3, 0) });
@@ -99,6 +102,7 @@ public sealed class SettingsForm : Form
         BotLevel = (BotLevel)_level.SelectedIndex,
         Kuitan = _kuitan.Checked,
         RedFives = _redFives.Checked,
+        Animations = _animations.Checked,
         BotDelayMs = _botDelay.Value,
         Volume = _volume.Value,
     };

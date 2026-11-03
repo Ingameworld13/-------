@@ -32,7 +32,10 @@ public sealed record UserSettings
     /// <summary>Гучність 0..100 (звуки з'являться в Д5).</summary>
     public int Volume { get; init; } = 70;
 
-    /// <summary>Мова інтерфейсу (українська за замовчуванням).</summary>
+    /// <summary>Анімації столу (роздача, скид, добір, злиття, написи).</summary>
+    public bool Animations { get; init; } = true;
+
+    /// <summary>Мова інтерфейсу (англійська за замовчуванням).</summary>
     public Language Language { get; init; } = Language.English;
 
     public static string DefaultPath => Path.Combine(

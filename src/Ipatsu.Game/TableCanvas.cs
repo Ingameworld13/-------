@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using Ipatsu.Core;
+using Ipatsu.Core.Animation;
 
 namespace Ipatsu.Game;
 
@@ -28,6 +30,10 @@ public sealed class TableCanvas : Control
     private static readonly Pen PanelPen = new(Color.FromArgb(150, 200, 230, 200), 1.5f);
 
     private readonly GameController _controller;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly AnimationTracker _animations;
+    private readonly System.Windows.Forms.Timer _animationTimer = new() { Interval = 15 };
+    private long _now;
     private readonly List<(RectangleF Rect, Tile Tile)> _handHits = new();
     private int? _selectedId;
     private int? _hoverId;
@@ -41,6 +47,16 @@ public sealed class TableCanvas : Control
     public TableCanvas(GameController controller)
     {
         _controller = controller;
+        _animations = new AnimationTracker(controller.HumanSeat);
+        _animationTimer.Tick += (_, _) =>
+        {
+            if (!_animations.IsAnimating(_clock.ElapsedMilliseconds))
+            {
+                _animationTimer.Stop();
+            }
+
+            Invalidate();
+        };
         DoubleBuffered = true;
         ResizeRedraw = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
@@ -49,6 +65,23 @@ public sealed class TableCanvas : Control
 
     /// <summary>Режим вибору кістки для скиду з Риити (дозволені лише скиди, що дають тенпай).</summary>
     public bool RiichiMode { get; set; }
+
+    /// <summary>Анімації столу; вимкнені — кадри малюються без переходів.</summary>
+    public bool AnimationsEnabled
+    {
+        get => _animations.Enabled;
+        set => _animations.Enabled = value;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _animationTimer.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
 
     /// <summary>Людина підтвердила скид кістки (другий клік).</summary>
     public event Action<Tile>? TileChosen;
@@ -192,6 +225,13 @@ public sealed class TableCanvas : Control
             _selectedId = null;
         }
 
+        _now = _clock.ElapsedMilliseconds;
+        _animations.Observe(round, _now);
+        if (_animations.IsAnimating(_now) && !_animationTimer.Enabled)
+        {
+            _animationTimer.Start();
+        }
+
         var human = _controller.HumanSeat;
         var (tw, th) = HandTileSize();
         var worldW = (float)Width;
@@ -225,6 +265,7 @@ public sealed class TableCanvas : Control
             DrawWaitPanel(g, round, human, th);
         }
         DrawRonBar(g);
+        DrawBanner(g, human, cx, cy, scale);
     }
 
     private (float Width, float Height) HandTileSize()
@@ -233,7 +274,7 @@ public sealed class TableCanvas : Control
         return (tw, tw * 1.4f);
     }
 
-    private static void DrawSeatZone(Graphics g, Round round, int seat, int rel, bool faceUp)
+    private void DrawSeatZone(Graphics g, Round round, int seat, int rel, bool faceUp)
     {
         var p = round.Players[seat];
 
@@ -244,6 +285,11 @@ public sealed class TableCanvas : Control
         {
             var d = p.Discards[i];
             var rect = new RectangleF(x0 + ((i % 6) * DiscardW), y0 + ((i / 6) * (DiscardH + 2f)), DiscardW - 1f, DiscardH);
+            if (i == p.Discards.Count - 1)
+            {
+                rect = SlideIn(rect, _animations.DiscardProgress(seat, _now), 190f, 0.45f);
+            }
+
             Color? outline = ReferenceEquals(d, round.LastDiscard)
                 ? Color.Gold
                 : d.IsRiichiDeclaration ? Color.OrangeRed : null;
@@ -269,32 +315,39 @@ public sealed class TableCanvas : Control
                 continue;
             }
 
-            TileRenderer.Draw(g, new RectangleF(x, 292f, BackW - 1f, BackH), tile, faceDown: !faceUp);
+            var dealt = DealStep(i, p.Hand.Count);
+            if (dealt > 0f)
+            {
+                TileRenderer.Draw(g, new RectangleF(x, 292f - ((1f - dealt) * 36f), BackW - 1f, BackH), tile, faceDown: !faceUp);
+            }
+
             x += BackW;
         }
 
         if (hasDraw)
         {
             var draw = p.Hand.First(t => t.Id == lastId);
-            TileRenderer.Draw(g, new RectangleF(x + 8f, 292f, BackW - 1f, BackH), draw, faceDown: !faceUp);
+            var drawY = 292f - ((1f - AnimationTracker.EaseOut(_animations.DrawProgress(seat, _now))) * 40f);
+            TileRenderer.Draw(g, new RectangleF(x + 8f, drawY, BackW - 1f, BackH), draw, faceDown: !faceUp);
         }
 
         // Злиття суперника — в тому ж ряду, одразу після руки.
         var meldStart = (-total / 2f) + (p.Hand.Count * BackW) + (hasDraw ? 8f : 0f) + 14f;
-        DrawMeldRow(g, p.Melds, meldStart, 292f, BackW, BackH);
+        DrawMeldRow(g, p.Melds, meldStart, 292f, BackW, BackH, _animations.MeldProgress(seat, _now));
     }
 
     private static float MeldRowWidth(IReadOnlyList<Meld> melds, float tileW) =>
         melds.Sum(m => (m.Tiles.Count * (tileW + 1f)) + 10f);
 
-    private static void DrawMeldRow(Graphics g, IReadOnlyList<Meld> melds, float x, float y, float w, float h)
+    private static void DrawMeldRow(Graphics g, IReadOnlyList<Meld> melds, float x, float y, float w, float h, float lastProgress = 1f)
     {
         foreach (var meld in melds)
         {
             for (var i = 0; i < meld.Tiles.Count; i++)
             {
                 var closedKanBack = !meld.IsOpen && meld.Kind == MeldKind.Kan && (i == 0 || i == meld.Tiles.Count - 1);
-                TileRenderer.Draw(g, new RectangleF(x, y, w, h), meld.Tiles[i], faceDown: closedKanBack);
+                var drop = ReferenceEquals(meld, melds[^1]) ? (1f - AnimationTracker.EaseOut(lastProgress)) * -30f : 0f;
+                TileRenderer.Draw(g, new RectangleF(x, y + drop, w, h), meld.Tiles[i], faceDown: closedKanBack);
                 x += w + 1f;
             }
 
@@ -388,22 +441,27 @@ public sealed class TableCanvas : Control
         }
 
         var x = 16f;
-        foreach (var tile in tiles)
+        for (var i = 0; i < tiles.Count; i++)
         {
-            DrawHandTile(g, round, tile, x, baseY, tw, th);
+            var dealt = DealStep(i, tiles.Count);
+            if (dealt > 0f)
+            {
+                DrawHandTile(g, round, tiles[i], x, baseY + ((1f - dealt) * 60f), tw, th);
+            }
+
             x += tw + 2f;
         }
 
         if (draw is { } drawn)
         {
             x += 14f;
-            DrawHandTile(g, round, drawn, x, baseY, tw, th);
+            DrawHandTile(g, round, drawn, x, baseY - ((1f - AnimationTracker.EaseOut(_animations.DrawProgress(human, _now))) * 45f), tw, th);
         }
 
         var meldW = tw * 0.7f;
         var meldH = th * 0.7f;
         var total = MeldRowWidth(me.Melds, meldW);
-        DrawMeldRow(g, me.Melds, Width - 16f - total, Height - meldH - 12f, meldW, meldH);
+        DrawMeldRow(g, me.Melds, Width - 16f - total, Height - meldH - 12f, meldW, meldH, _animations.MeldProgress(human, _now));
     }
 
     private void DrawHandTile(Graphics g, Round round, Tile tile, float x, float baseY, float tw, float th)
@@ -502,6 +560,84 @@ public sealed class TableCanvas : Control
                 new RectangleF(ix + tileW, ry, itemW - tileW, tileH), Centered);
             ix += itemW;
         }
+    }
+
+    /// <summary>Скільки (0..1) цієї кістки руки вже «роздано»: кістки з'являються по черзі зліва направо.</summary>
+    private float DealStep(int index, int count)
+    {
+        var progress = _animations.DealProgress(_now);
+        if (progress >= 1f)
+        {
+            return 1f;
+        }
+
+        var t = (AnimationTracker.EaseOut(progress) * 1.7f) - ((index / (float)Math.Max(1, count)) * 0.7f);
+        return Math.Clamp(t, 0f, 1f);
+    }
+
+    /// <summary>Кістка вилітає з боку гравця до своєї клітинки: зсув <paramref name="dy"/> і збільшення на старті.</summary>
+    private static RectangleF SlideIn(RectangleF rect, float progress, float dy, float grow)
+    {
+        var rest = 1f - AnimationTracker.EaseOut(progress);
+        if (rest <= 0f)
+        {
+            return rect;
+        }
+
+        var scale = 1f + (grow * rest);
+        var w = rect.Width * scale;
+        var h = rect.Height * scale;
+        return new RectangleF(
+            rect.X + ((rect.Width - w) / 2f),
+            rect.Y + ((rect.Height - h) / 2f) + (dy * rest),
+            w,
+            h);
+    }
+
+    /// <summary>Великий напис (Риити, Пон, Рон…) біля місця, що діяло; на Риити й перемозі — легкий спалах.</summary>
+    private void DrawBanner(Graphics g, int human, float cx, float cy, float scale)
+    {
+        if (_animations.ActiveBanner(_now) is not { } banner)
+        {
+            return;
+        }
+
+        var p = banner.Progress;
+        var rel = (banner.Seat - human + Round.PlayerCount) % Round.PlayerCount;
+        var distance = 175f * scale;
+        var (px, py) = rel switch
+        {
+            0 => (cx, cy + distance),
+            1 => (cx + distance, cy),
+            2 => (cx, cy - distance),
+            _ => (cx - distance, cy),
+        };
+
+        if (banner.Kind is BannerKind.Riichi or BannerKind.Tsumo or BannerKind.Ron && p < 0.3f)
+        {
+            using var flash = new SolidBrush(Color.FromArgb((int)(70 * (1f - (p / 0.3f))), 255, 250, 210));
+            g.FillRectangle(flash, 0, 0, Width, Height);
+        }
+
+        var (text, color) = banner.Kind switch
+        {
+            BannerKind.Riichi => (Loc.T("Риити"), Color.FromArgb(255, 150, 30)),
+            BannerKind.Chi => (Loc.T("Ти"), Color.FromArgb(120, 170, 255)),
+            BannerKind.Pon => (Loc.T("Пон"), Color.FromArgb(120, 170, 255)),
+            BannerKind.Kan => (Loc.T("Кан"), Color.FromArgb(120, 170, 255)),
+            BannerKind.Tsumo => (Loc.T("Цумо"), Color.FromArgb(255, 90, 70)),
+            _ => (Loc.T("Рон"), Color.FromArgb(255, 90, 70)),
+        };
+
+        var grow = 0.75f + (0.35f * AnimationTracker.EaseOut(Math.Min(1f, p * 3f)));
+        var alpha = p < 0.7f ? 255 : (int)(255 * (1f - ((p - 0.7f) / 0.3f)));
+        alpha = Math.Clamp(alpha, 0, 255);
+        using var font = new Font("Segoe UI", Math.Max(24f, 56f * grow * Math.Max(scale, 0.7f)), FontStyle.Bold, GraphicsUnit.Pixel);
+        var rect = new RectangleF(px - 260f, py - 50f, 520f, 100f);
+        using var shadow = new SolidBrush(Color.FromArgb(alpha * 3 / 4, 0, 0, 0));
+        using var fill = new SolidBrush(Color.FromArgb(alpha, color));
+        g.DrawString(text, font, shadow, new RectangleF(rect.X + 3f, rect.Y + 3f, rect.Width, rect.Height), Centered);
+        g.DrawString(text, font, fill, rect, Centered);
     }
 
     private void DrawRonBar(Graphics g)

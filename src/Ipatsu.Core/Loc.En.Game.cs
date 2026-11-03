@@ -23,6 +23,7 @@ public static partial class Loc
         ["Складність ботів"] = "Bot difficulty",
         ["Пауза між діями ботів"] = "Delay between bot actions",
         ["Гучність"] = "Volume",
+        ["Анімації"] = "Animations",
         ["миттєво"] = "instant",
         ["{0} мс"] = "{0} ms",
         ["Зберегти"] = "Save",

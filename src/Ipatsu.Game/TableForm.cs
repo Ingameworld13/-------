@@ -34,13 +34,30 @@ public sealed class TableForm : Form
 
     private string _actionSignature = string.Empty;
     private int _sinceStepMs;
+    private const int ResultDelayMs = 1100;
+
+    private int _endedWaitMs;
     private bool _resultShown;
+
+    /// <summary>Після перемоги коротко чекає, щоб на столі встигли відкритися руки й зіграв напис Рон/Цумо.</summary>
+    private bool WaitForEndAnimation()
+    {
+        if (_resultShown || !_canvas.AnimationsEnabled || _endedWaitMs >= ResultDelayMs ||
+            _controller.Round?.Result?.Outcome != RoundOutcome.Win)
+        {
+            return false;
+        }
+
+        _endedWaitMs += TickMs;
+        return true;
+    }
 
     public TableForm(UserSettings settings)
     {
         _settings = settings;
         _controller = new GameController(new Match(settings.ToGameSettings()), _ => BotFactory.Create(settings.BotLevel));
         _canvas = new TableCanvas(_controller) { Dock = DockStyle.Fill };
+        _canvas.AnimationsEnabled = settings.Animations && settings.BotDelayMs > 0;
         _audio = new AudioEngine(settings.Volume);
         _audioObserver = new AudioObserver(_controller.HumanSeat);
 
@@ -110,6 +127,7 @@ public sealed class TableForm : Form
         _sinceStepMs = 0;
         _actionSignature = string.Empty;
         _resultShown = false;
+        _endedWaitMs = 0;
         _canvas.RiichiMode = false;
         _controller.StartNextRound();
         _timer.Start();
@@ -141,11 +159,21 @@ public sealed class TableForm : Form
                 _controller.Tick(TimeSpan.FromMilliseconds(TickMs));
                 break;
             case ControllerState.RoundEnded:
+                if (WaitForEndAnimation())
+                {
+                    break;
+                }
+
                 _timer.Stop();
                 _next.Visible = true;
                 ShowRoundResult(matchEnded: false);
                 break;
             case ControllerState.MatchEnded:
+                if (WaitForEndAnimation())
+                {
+                    break;
+                }
+
                 _timer.Stop();
                 ShowRoundResult(matchEnded: true);
                 break;

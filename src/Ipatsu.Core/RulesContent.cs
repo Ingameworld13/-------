@@ -132,29 +132,29 @@ public sealed record YakuGuide(
         {
             if (IsYakuman)
             {
-                return YakumanCount == 1 ? "Ятьюман" : $"Подвійний ятьюман (×{YakumanCount})";
+                return YakumanCount == 1 ? Loc.T("Ятьюман") : Loc.T("Подвійний ятьюман (×{0})", YakumanCount);
             }
 
-            var closed = $"{HanText(Han)} (закрита рука)";
+            var closed = Loc.T("{0} (закрита рука)", HanText(Han));
             if (OpenHan is null)
             {
-                return $"{closed}; з відкритою рукою не діє";
+                return Loc.T("{0}; з відкритою рукою не діє", closed);
             }
 
-            return OpenHan == Han ? HanText(Han) : $"{closed}, {HanText(OpenHan.Value)} (відкрита рука)";
+            return OpenHan == Han ? HanText(Han) : Loc.T("{0}, {1} (відкрита рука)", closed, HanText(OpenHan.Value));
         }
     }
 
     private static string HanText(int han) => han switch
     {
-        1 => "1 хан",
-        >= 2 and <= 4 => $"{han} хани",
-        _ => $"{han} ханів",
+        1 => Loc.T("1 хан"),
+        >= 2 and <= 4 => Loc.T("{0} хани", han),
+        _ => Loc.T("{0} ханів", han),
     };
 }
 
 /// <summary>Текст внутрішньоігрових правил і довідник яку з прикладами (українською).</summary>
-public static class RulesContent
+public static partial class RulesContent
 {
     public const string OneHan = "1 хан";
     public const string TwoHan = "2 хани";
@@ -162,10 +162,10 @@ public static class RulesContent
     public const string YakumanCategory = "Ятьюмани";
     public const string SituationalCategory = "Ситуаційні (1–2 хани)";
 
-    public static IReadOnlyList<string> Categories { get; } =
+    private static readonly IReadOnlyList<string> CategoriesUk =
         new[] { OneHan, SituationalCategory, TwoHan, ThreeHan, YakumanCategory };
 
-    public static IReadOnlyList<RuleSection> Sections { get; } = new RuleSection[]
+    private static readonly IReadOnlyList<RuleSection> SectionsUk = new RuleSection[]
     {
         new("Мета гри",
             "Чотири гравці (ви і троє ботів) намагаються першими зібрати комбінацію з 14 кісток. " +
@@ -262,7 +262,7 @@ public static class RulesContent
             "На столі підсвічена остання скинута кістка, а кістка, якою оголошено Риити, виділена окремо."),
     };
 
-    public static IReadOnlyList<YakuGuide> Yaku { get; } = new YakuGuide[]
+    private static readonly IReadOnlyList<YakuGuide> YakuUk = new YakuGuide[]
     {
         // ----- 1 хан -----
         new("Пінфу", "Пінфу", OneHan, 1, null,

@@ -53,5 +53,6 @@ public static partial class Loc
     {
         yield return CoreEn;
         yield return GameEn;
+        yield return RulesEn;
     }
 }

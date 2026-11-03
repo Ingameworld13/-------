@@ -1,4 +1,5 @@
 using Ipatsu.Core;
+using Ipatsu.Core.Audio;
 
 namespace Ipatsu.Game;
 
@@ -28,6 +29,9 @@ public sealed class TableForm : Form
     private readonly Button _menu = new() { Text = Loc.T("У меню"), Width = 100, Height = 38 };
     private readonly Button _rules = new() { Text = Loc.T("Правила (F1)"), Width = 110, Height = 38 };
 
+    private readonly AudioEngine _audio;
+    private readonly AudioObserver _audioObserver;
+
     private string _actionSignature = string.Empty;
     private int _sinceStepMs;
     private bool _resultShown;
@@ -37,6 +41,8 @@ public sealed class TableForm : Form
         _settings = settings;
         _controller = new GameController(new Match(settings.ToGameSettings()), _ => BotFactory.Create(settings.BotLevel));
         _canvas = new TableCanvas(_controller) { Dock = DockStyle.Fill };
+        _audio = new AudioEngine(settings.Volume);
+        _audioObserver = new AudioObserver(_controller.HumanSeat);
 
         Text = Loc.T("Іпацу — стіл");
         ClientSize = new Size(1180, 880);
@@ -73,8 +79,16 @@ public sealed class TableForm : Form
         _rules.Click += (_, _) => ShowRules();
         _timer.Tick += (_, _) => OnTick();
         KeyDown += OnFormKeyDown;
-        Shown += (_, _) => StartNextRound();
-        FormClosed += (_, _) => _timer.Dispose();
+        Shown += (_, _) =>
+        {
+            _audio.StartMusic();
+            StartNextRound();
+        };
+        FormClosed += (_, _) =>
+        {
+            _timer.Dispose();
+            _audio.Dispose();
+        };
     }
 
     private static Button ActionButton(string text, Color back) => new()
@@ -312,6 +326,11 @@ public sealed class TableForm : Form
 
     private void Refresh2()
     {
+        foreach (var sfx in _audioObserver.Observe(_controller.Round))
+        {
+            _audio.Play(sfx);
+        }
+
         UpdateActions();
         UpdateStatus();
         _canvas.Invalidate();

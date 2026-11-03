@@ -84,7 +84,7 @@ public sealed class TableCanvas : Control
     }
 
     internal static string WindName(TileKind wind) =>
-        wind == TileKind.East ? "Схід" : wind == TileKind.South ? "Південь" : wind == TileKind.West ? "Захід" : "Північ";
+        wind.DisplayName;
 
     // ---------- Миша ----------
 
@@ -308,9 +308,9 @@ public sealed class TableCanvas : Control
         g.FillPath(PanelBrush, panel);
         g.DrawPath(PanelPen, panel);
 
-        DrawCenterText(g, $"Вітер: {WindName(round.RoundWind)}   Стіна: {round.Wall.RemainingLive}", -84f, InfoFont);
-        DrawCenterText(g, $"Ставки Риити: {round.RiichiSticks}", -62f, SmallFont);
-        DrawCenterText(g, "Дора", -40f, SmallFont);
+        DrawCenterText(g, Loc.T("Вітер: {0}   Стіна: {1}", WindName(round.RoundWind), round.Wall.RemainingLive), -84f, InfoFont);
+        DrawCenterText(g, Loc.T("Ставки Риити: {0}", round.RiichiSticks), -62f, SmallFont);
+        DrawCenterText(g, Loc.T("Дора"), -40f, SmallFont);
 
         var indicators = round.Wall.DoraIndicators;
         for (var i = 0; i < Wall.MaxDoraIndicators; i++)
@@ -326,8 +326,8 @@ public sealed class TableCanvas : Control
             }
         }
 
-        DrawCenterText(g, $"Дилер: {round.Players[round.DealerSeat].Name}", 30f, SmallFont);
-        DrawCenterText(g, round.IsEnded ? "Раунд завершено" : $"Хід: {round.CurrentPlayer.Name}", 52f, SmallFont);
+        DrawCenterText(g, Loc.T("Дилер: {0}", round.Players[round.DealerSeat].Name), 30f, SmallFont);
+        DrawCenterText(g, round.IsEnded ? Loc.T("Раунд завершено") : Loc.T("Хід: {0}", round.CurrentPlayer.Name), 52f, SmallFont);
     }
 
     private static void DrawCenterText(Graphics g, string text, float y, Font font) =>
@@ -339,7 +339,7 @@ public sealed class TableCanvas : Control
         {
             var seat = (human + rel) % Round.PlayerCount;
             var p = round.Players[seat];
-            var text = $"{WindName(round.SeatWind(seat))}{(round.IsDealer(seat) ? " (дилер)" : string.Empty)}  {p.Name}  {p.Points}{(p.IsRiichi ? "  РИИТИ" : string.Empty)}";
+            var text = $"{WindName(round.SeatWind(seat))}{(round.IsDealer(seat) ? " " + Loc.T("(дилер)") : string.Empty)}  {p.Name}  {p.Points}{(p.IsRiichi ? "  " + Loc.T("РИИТИ") : string.Empty)}";
             var active = !round.IsEnded && seat == round.CurrentSeat;
             var (x, y, align) = rel switch
             {
@@ -469,7 +469,7 @@ public sealed class TableCanvas : Control
         }
 
         var visible = round.VisibleTileCounts(human);
-        const string title = "Для перемоги потрібно (ще клік — скинути з Риити):";
+        var title = Loc.T("Для перемоги потрібно (ще клік — скинути з Риити):");
         const float tileW = 26f;
         const float tileH = 36f;
         const float itemW = 58f;
@@ -516,7 +516,7 @@ public sealed class TableCanvas : Control
         var rect = new RectangleF((Width - full) / 2f, 48f, full, 10f);
         g.FillRectangle(Brushes.DimGray, rect);
         g.FillRectangle(Brushes.OrangeRed, rect.X, rect.Y, rect.Width * fraction, rect.Height);
-        g.DrawString($"Конфлікт Рон: {left.TotalSeconds:0.0} с", SmallFont, Brushes.White,
+        g.DrawString(Loc.T("Конфлікт Рон: {0:0.0} с", left.TotalSeconds), SmallFont, Brushes.White,
             new RectangleF(rect.X, rect.Bottom + 2f, rect.Width, 18f), Centered);
     }
 }

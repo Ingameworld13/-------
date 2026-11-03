@@ -5,7 +5,7 @@ namespace Ipatsu.Tests;
 
 public class LocTests
 {
-    private static readonly Regex Placeholder = new(@"\{(\d+)\}", RegexOptions.Compiled);
+    private static readonly Regex Placeholder = new(@"\{(\d+)(?::[^}]*)?\}", RegexOptions.Compiled);
 
     private static string SolutionRoot()
     {

@@ -7,7 +7,7 @@ public sealed class MatchResultForm : Form
 {
     public MatchResultForm(Match match)
     {
-        Text = "Підсумки партії";
+        Text = Loc.T("Підсумки партії");
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -17,7 +17,7 @@ public sealed class MatchResultForm : Form
 
         var title = new Label
         {
-            Text = "Партію завершено",
+            Text = Loc.T("Партію завершено"),
             Font = new Font("Segoe UI", 16, FontStyle.Bold),
             Dock = DockStyle.Top,
             Height = 40,
@@ -38,9 +38,9 @@ public sealed class MatchResultForm : Form
             FullRowSelect = true,
             Font = new Font("Segoe UI", 12),
         };
-        list.Columns.Add("Місце", 80);
-        list.Columns.Add("Гравець", 220);
-        list.Columns.Add("Очки", 120, HorizontalAlignment.Right);
+        list.Columns.Add(Loc.T("Місце"), 80);
+        list.Columns.Add(Loc.T("Гравець"), 220);
+        list.Columns.Add(Loc.T("Очки"), 120, HorizontalAlignment.Right);
         var place = 1;
         foreach (var player in ResultFormatter.Standings(match.Players))
         {
@@ -54,7 +54,7 @@ public sealed class MatchResultForm : Form
             place++;
         }
 
-        var ok = new Button { Text = "До столу", Width = 120, Height = 34, DialogResult = DialogResult.OK };
+        var ok = new Button { Text = Loc.T("До столу"), Width = 120, Height = 34, DialogResult = DialogResult.OK };
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
         bottom.Controls.Add(ok);
         AcceptButton = ok;

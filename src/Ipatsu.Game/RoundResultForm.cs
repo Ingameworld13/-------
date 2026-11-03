@@ -49,7 +49,7 @@ public sealed class RoundResultForm : Form
 
     public RoundResultForm(Match match, Round round, RoundResult result)
     {
-        Text = "Результат раунду";
+        Text = Loc.T("Результат раунду");
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -83,7 +83,7 @@ public sealed class RoundResultForm : Form
 
         AddPointsTable(flow, match, result);
 
-        var ok = new Button { Text = "Далі", Width = 120, Height = 34, DialogResult = DialogResult.OK, Margin = new Padding(0, 10, 0, 0) };
+        var ok = new Button { Text = Loc.T("Далі"), Width = 120, Height = 34, DialogResult = DialogResult.OK, Margin = new Padding(0, 10, 0, 0) };
         flow.Controls.Add(ok);
         AcceptButton = ok;
         CancelButton = ok;
@@ -99,14 +99,14 @@ public sealed class RoundResultForm : Form
         hand.SetItems(BuildHandItems(winner, result.WinningTile));
         flow.Controls.Add(hand);
 
-        flow.Controls.Add(SmallLabel("Індикатори дори"));
+        flow.Controls.Add(SmallLabel(Loc.T("Індикатори дори")));
         var dora = new TileStrip(26f) { Width = ContentWidth, Margin = new Padding(0, 0, 0, 4) };
         dora.SetItems(round.Wall.DoraIndicators.Select(t => new TileStrip.Item(t)));
         flow.Controls.Add(dora);
 
         if (winner.IsRiichi)
         {
-            flow.Controls.Add(SmallLabel("Індикатори ура-дори"));
+            flow.Controls.Add(SmallLabel(Loc.T("Індикатори ура-дори")));
             var ura = new TileStrip(26f) { Width = ContentWidth, Margin = new Padding(0, 0, 0, 4) };
             ura.SetItems(round.Wall.UraDoraIndicators.Select(t => new TileStrip.Item(t)));
             flow.Controls.Add(ura);
@@ -127,8 +127,8 @@ public sealed class RoundResultForm : Form
             Height = Math.Min(240, 12 + (rows.Count * 22)),
             Margin = new Padding(0, 6, 0, 4),
         };
-        yaku.Columns.Add("Яку", 400);
-        yaku.Columns.Add("Хани", 200);
+        yaku.Columns.Add(Loc.T("Яку"), 400);
+        yaku.Columns.Add(Loc.T("Хани"), 200);
         foreach (var (name, han) in rows)
         {
             yaku.Items.Add(new ListViewItem(new[] { name, han }));
@@ -187,10 +187,10 @@ public sealed class RoundResultForm : Form
             Height = 12 + (5 * 22),
             Margin = new Padding(0, 4, 0, 0),
         };
-        list.Columns.Add("Гравець", 260);
-        list.Columns.Add("Було", 110, HorizontalAlignment.Right);
-        list.Columns.Add("Зміна", 110, HorizontalAlignment.Right);
-        list.Columns.Add("Стало", 110, HorizontalAlignment.Right);
+        list.Columns.Add(Loc.T("Гравець"), 260);
+        list.Columns.Add(Loc.T("Було"), 110, HorizontalAlignment.Right);
+        list.Columns.Add(Loc.T("Зміна"), 110, HorizontalAlignment.Right);
+        list.Columns.Add(Loc.T("Стало"), 110, HorizontalAlignment.Right);
         for (var seat = 0; seat < Round.PlayerCount; seat++)
         {
             var player = match.Players[seat];

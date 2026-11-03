@@ -17,16 +17,16 @@ public sealed class TableForm : Form
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = TickMs };
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0) };
 
-    private readonly Button _tsumo = ActionButton("Цумо", Color.FromArgb(190, 40, 40));
-    private readonly Button _ron = ActionButton("Рон", Color.FromArgb(190, 40, 40));
-    private readonly Button _riichi = ActionButton("Риити", Color.FromArgb(200, 110, 20));
-    private readonly Button _kan = ActionButton("Кан", Color.FromArgb(60, 90, 160));
-    private readonly Button _pon = ActionButton("Пон", Color.FromArgb(60, 90, 160));
-    private readonly Button _chi = ActionButton("Ти", Color.FromArgb(60, 90, 160));
-    private readonly Button _pass = ActionButton("Пас", Color.FromArgb(90, 90, 90));
-    private readonly Button _next = new() { Text = "Наступний раунд", Width = 160, Height = 38, Visible = false };
-    private readonly Button _menu = new() { Text = "У меню", Width = 100, Height = 38 };
-    private readonly Button _rules = new() { Text = "Правила (F1)", Width = 110, Height = 38 };
+    private readonly Button _tsumo = ActionButton(Loc.T("Цумо"), Color.FromArgb(190, 40, 40));
+    private readonly Button _ron = ActionButton(Loc.T("Рон"), Color.FromArgb(190, 40, 40));
+    private readonly Button _riichi = ActionButton(Loc.T("Риити"), Color.FromArgb(200, 110, 20));
+    private readonly Button _kan = ActionButton(Loc.T("Кан"), Color.FromArgb(60, 90, 160));
+    private readonly Button _pon = ActionButton(Loc.T("Пон"), Color.FromArgb(60, 90, 160));
+    private readonly Button _chi = ActionButton(Loc.T("Ти"), Color.FromArgb(60, 90, 160));
+    private readonly Button _pass = ActionButton(Loc.T("Пас"), Color.FromArgb(90, 90, 90));
+    private readonly Button _next = new() { Text = Loc.T("Наступний раунд"), Width = 160, Height = 38, Visible = false };
+    private readonly Button _menu = new() { Text = Loc.T("У меню"), Width = 100, Height = 38 };
+    private readonly Button _rules = new() { Text = Loc.T("Правила (F1)"), Width = 110, Height = 38 };
 
     private string _actionSignature = string.Empty;
     private int _sinceStepMs;
@@ -38,7 +38,7 @@ public sealed class TableForm : Form
         _controller = new GameController(new Match(settings.ToGameSettings()), _ => BotFactory.Create(settings.BotLevel));
         _canvas = new TableCanvas(_controller) { Dock = DockStyle.Fill };
 
-        Text = "Іпацу — стіл";
+        Text = Loc.T("Іпацу — стіл");
         ClientSize = new Size(1180, 880);
         MinimumSize = new Size(960, 720);
         StartPosition = FormStartPosition.CenterParent;
@@ -206,9 +206,9 @@ public sealed class TableForm : Form
         }
 
         var choices = round.ClosedKanOptions()
-            .Select(kind => ($"Закритий Кан {kind.DisplayName}", (Action)(() => _controller.HumanClosedKan(kind))))
+            .Select(kind => (Loc.T("Закритий Кан {0}", kind.DisplayName), (Action)(() => _controller.HumanClosedKan(kind))))
             .Concat(round.AddedKanOptions()
-                .Select(kind => ($"Кан з Пона {kind.DisplayName}", (Action)(() => _controller.HumanAddedKan(kind)))))
+                .Select(kind => (Loc.T("Кан з Пона {0}", kind.DisplayName), (Action)(() => _controller.HumanAddedKan(kind)))))
             .ToList();
         ChooseAction(_kan, choices);
     }
@@ -222,7 +222,7 @@ public sealed class TableForm : Form
         }
 
         var choices = round.GetReactionOptions(_controller.HumanSeat).Chi
-            .Select(option => ($"Ти: {option.A.DisplayName} + {option.B.DisplayName}",
+            .Select(option => (Loc.T("Ти: {0} + {1}", option.A.DisplayName, option.B.DisplayName),
                 (Action)(() => _controller.HumanReact(Reaction.Chi(option.A, option.B)))))
             .ToList();
         ChooseAction(_chi, choices);
@@ -253,7 +253,7 @@ public sealed class TableForm : Form
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
-            _status.Text = "Дію відхилено: " + ex.Message;
+            _status.Text = Loc.T("Дію відхилено: {0}", ex.Message);
         }
 
         _canvas.RiichiMode = false;
@@ -342,7 +342,7 @@ public sealed class TableForm : Form
         _tsumo.Visible = turn && round.CanTsumo();
         _ron.Visible = react && options.CanRon;
         _riichi.Visible = turn && (_canvas.RiichiMode || (!me.IsRiichi && _canvas.RiichiOptions.Count > 0));
-        _riichi.Text = _canvas.RiichiMode ? "Скасувати" : "Риити";
+        _riichi.Text = _canvas.RiichiMode ? Loc.T("Скасувати") : Loc.T("Риити");
         _kan.Visible = (turn && (round.ClosedKanOptions().Count + round.AddedKanOptions().Count) > 0) || (react && options.CanKan);
         _pon.Visible = react && options.CanPon;
         _chi.Visible = react && options.Chi.Count > 0;
@@ -355,16 +355,16 @@ public sealed class TableForm : Form
         _status.Text = _controller.State switch
         {
             ControllerState.WaitingForHumanTurn when _canvas.RiichiMode =>
-                "Риити: оберіть кістку (підсвічені) — перший клік показує, що потрібно для перемоги, другий клік скидає.",
+                Loc.T("Риити: оберіть кістку (підсвічені) — перший клік показує, що потрібно для перемоги, другий клік скидає."),
             ControllerState.WaitingForHumanTurn =>
-                "Ваш хід: клікніть кістку, щоб підняти, і ще раз — щоб скинути.",
+                Loc.T("Ваш хід: клікніть кістку, щоб підняти, і ще раз — щоб скинути."),
             ControllerState.WaitingForHumanReaction =>
                 _controller.RonTimeLeft is { } left
-                    ? $"Реакція на скид: Рон конфліктує з ботом, лишилось {left.TotalSeconds:0.0} с."
-                    : "Реакція на скид: оберіть дію або Пас (Пробіл).",
-            ControllerState.RoundEnded => "Раунд завершено.",
-            ControllerState.MatchEnded => $"Партію завершено: {match.EndReason}.",
-            _ => "Ходять боти…",
+                    ? Loc.T("Реакція на скид: Рон конфліктує з ботом, лишилось {0:0.0} с.", left.TotalSeconds)
+                    : Loc.T("Реакція на скид: оберіть дію або Пас (Пробіл)."),
+            ControllerState.RoundEnded => Loc.T("Раунд завершено."),
+            ControllerState.MatchEnded => Loc.T("Партію завершено: {0}.", ResultFormatter.MatchEndReasonText(match.EndReason)),
+            _ => Loc.T("Ходять боти…"),
         };
     }
 }

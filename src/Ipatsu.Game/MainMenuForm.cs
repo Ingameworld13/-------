@@ -2,7 +2,7 @@ using Ipatsu.Core;
 
 namespace Ipatsu.Game;
 
-/// <summary>Головне меню: нова гра, налаштування, вихід.</summary>
+/// <summary>Головне меню: нова гра, налаштування, правила, вихід.</summary>
 public sealed class MainMenuForm : Form
 {
     private UserSettings _settings;
@@ -10,16 +10,23 @@ public sealed class MainMenuForm : Form
     public MainMenuForm(UserSettings settings)
     {
         _settings = settings;
-        Text = "Іпацу — маджонг";
         ClientSize = new Size(360, 410);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         BackColor = Color.FromArgb(24, 54, 40);
+        BuildUi();
+    }
+
+    /// <summary>Будує вміст меню заново (потрібно після зміни мови).</summary>
+    private void BuildUi()
+    {
+        Controls.Clear();
+        Text = Loc.T("Іпацу — маджонг");
 
         var title = new Label
         {
-            Text = "ІПАЦУ",
+            Text = Loc.T("ІПАЦУ"),
             ForeColor = Color.Gold,
             Font = new Font("Segoe UI", 30, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleCenter,
@@ -34,10 +41,10 @@ public sealed class MainMenuForm : Form
             WrapContents = false,
             Padding = new Padding(70, 10, 0, 0),
         };
-        panel.Controls.Add(MakeButton("Нова гра", (_, _) => NewGame()));
-        panel.Controls.Add(MakeButton("Налаштування", (_, _) => OpenSettings()));
-        panel.Controls.Add(MakeButton("Правила", (_, _) => ShowRules()));
-        panel.Controls.Add(MakeButton("Вихід", (_, _) => Close()));
+        panel.Controls.Add(MakeButton(Loc.T("Нова гра"), (_, _) => NewGame()));
+        panel.Controls.Add(MakeButton(Loc.T("Налаштування"), (_, _) => OpenSettings()));
+        panel.Controls.Add(MakeButton(Loc.T("Правила"), (_, _) => ShowRules()));
+        panel.Controls.Add(MakeButton(Loc.T("Вихід"), (_, _) => Close()));
 
         Controls.Add(panel);
         Controls.Add(title);
@@ -68,17 +75,26 @@ public sealed class MainMenuForm : Form
     private void OpenSettings()
     {
         using var form = new SettingsForm(_settings);
-        if (form.ShowDialog(this) == DialogResult.OK)
+        if (form.ShowDialog(this) != DialogResult.OK)
         {
-            _settings = form.Result;
-            try
-            {
-                _settings.Save();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                MessageBox.Show(this, $"Не вдалося зберегти налаштування: {ex.Message}", Text);
-            }
+            return;
+        }
+
+        var languageChanged = form.Result.Language != _settings.Language;
+        _settings = form.Result;
+        Loc.Current = _settings.Language;
+        if (languageChanged)
+        {
+            BuildUi();
+        }
+
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, Loc.T("Не вдалося зберегти налаштування: {0}", ex.Message), Text);
         }
     }
 

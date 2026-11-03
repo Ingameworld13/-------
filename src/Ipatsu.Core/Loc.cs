@@ -52,5 +52,6 @@ public static partial class Loc
     private static IEnumerable<IReadOnlyDictionary<string, string>> EnglishTables()
     {
         yield return CoreEn;
+        yield return GameEn;
     }
 }

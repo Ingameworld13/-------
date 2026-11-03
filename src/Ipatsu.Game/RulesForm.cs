@@ -56,7 +56,7 @@ public sealed class RulesForm : Form
         Font = new Font("Segoe UI", 9f),
         ForeColor = Color.FromArgb(170, 190, 170),
         TextAlign = ContentAlignment.MiddleLeft,
-        Text = "Виграшна кістка виділена золотом. У закритому Кані крайні кістки лежать сорочкою вгору.",
+        Text = Loc.T("Виграшна кістка виділена золотом. У закритому Кані крайні кістки лежать сорочкою вгору."),
     };
 
     private readonly TextBox _body = new()
@@ -73,7 +73,7 @@ public sealed class RulesForm : Form
 
     public RulesForm()
     {
-        Text = "Правила гри";
+        Text = Loc.T("Правила гри");
         ClientSize = new Size(1120, 680);
         MinimumSize = new Size(860, 560);
         StartPosition = FormStartPosition.CenterParent;
@@ -106,13 +106,13 @@ public sealed class RulesForm : Form
 
     private void BuildTree()
     {
-        var rules = new TreeNode("ПРАВИЛА ГРИ") { ForeColor = Color.FromArgb(24, 54, 40) };
+        var rules = new TreeNode(Loc.T("ПРАВИЛА ГРИ")) { ForeColor = Color.FromArgb(24, 54, 40) };
         foreach (var section in RulesContent.Sections)
         {
             rules.Nodes.Add(new TreeNode(section.Title) { Tag = section });
         }
 
-        var yaku = new TreeNode("КОМБІНАЦІЇ (ЯКУ)") { ForeColor = Color.FromArgb(24, 54, 40) };
+        var yaku = new TreeNode(Loc.T("КОМБІНАЦІЇ (ЯКУ)")) { ForeColor = Color.FromArgb(24, 54, 40) };
         foreach (var category in RulesContent.Categories)
         {
             var group = new TreeNode(category) { ForeColor = Color.FromArgb(90, 70, 20) };
@@ -142,7 +142,7 @@ public sealed class RulesForm : Form
             case YakuGuide guide:
                 SetExampleVisible(true);
                 _title.Text = guide.Title;
-                _cost.Text = $"Вартість: {guide.CostText}";
+                _cost.Text = Loc.T("Вартість: {0}", guide.CostText);
                 _caption.Text = Caption(guide.Example);
                 _strip.SetItems(ExampleItems(guide.Example));
                 _body.Text = Windows(guide.Description);
@@ -166,20 +166,20 @@ public sealed class RulesForm : Form
 
     private static string Caption(ExampleHand example)
     {
-        var how = example.IsTsumo ? "цумо" : "Рон";
+        var how = example.IsTsumo ? Loc.T("цумо") : Loc.T("Рон");
         var extra = example.Situation switch
         {
-            ExampleSituation.Riichi => ", Риити оголошено",
-            ExampleSituation.Ippatsu => ", Риити оголошено, виграш у перше коло",
-            ExampleSituation.DoubleRiichi => ", Риити на першому ході",
-            ExampleSituation.Haitei => ", остання кістка стіни",
-            ExampleSituation.Houtei => ", останній скид раунду",
-            ExampleSituation.Rinshan => ", кістка після Кану",
-            ExampleSituation.Tenhou => ", ви дилер, початкова рука",
-            ExampleSituation.Chiihou => ", перший добір",
+            ExampleSituation.Riichi => Loc.T(", Риити оголошено"),
+            ExampleSituation.Ippatsu => Loc.T(", Риити оголошено, виграш у перше коло"),
+            ExampleSituation.DoubleRiichi => Loc.T(", Риити на першому ході"),
+            ExampleSituation.Haitei => Loc.T(", остання кістка стіни"),
+            ExampleSituation.Houtei => Loc.T(", останній скид раунду"),
+            ExampleSituation.Rinshan => Loc.T(", кістка після Кану"),
+            ExampleSituation.Tenhou => Loc.T(", ви дилер, початкова рука"),
+            ExampleSituation.Chiihou => Loc.T(", перший добір"),
             _ => string.Empty,
         };
-        return $"Приклад виграшної руки ({how}{extra}):";
+        return Loc.T("Приклад виграшної руки ({0}{1}):", how, extra);
     }
 
     private static IEnumerable<TileStrip.Item> ExampleItems(ExampleHand example)

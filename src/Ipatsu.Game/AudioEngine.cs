@@ -10,7 +10,7 @@ namespace Ipatsu.Game;
 /// </summary>
 public sealed class AudioEngine : IDisposable
 {
-    private const float MusicGain = 0.35f;
+    private const float MusicGain = 0.25f;
 
     private readonly Dictionary<Sfx, float[]> _cache = new();
     private readonly object _lock = new();
@@ -113,7 +113,7 @@ public sealed class AudioEngine : IDisposable
         _output?.Dispose();
     }
 
-    private static float ToGain(int volume) => (float)Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 0.6);
+    private static float ToGain(int volume) => (float)Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 1.5);
 
     private sealed class BufferProvider : ISampleProvider
     {

@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ipatsu.Core\Ipatsu.Core.csproj" />
+    <ProjectReference Include="..\Ipatsu.Stress\Ipatsu.Stress.csproj" />
   </ItemGroup>
 
 </Project>

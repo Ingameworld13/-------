@@ -2,10 +2,11 @@ using Ipatsu.Core;
 
 namespace Ipatsu.Game;
 
-/// <summary>Налаштування: режим, куітан, акадора, швидкість ботів, гучність.</summary>
+/// <summary>Налаштування: режим, куітан, акадора, складність та швидкість ботів, гучність.</summary>
 public sealed class SettingsForm : Form
 {
     private readonly ComboBox _mode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+    private readonly ComboBox _level = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
     private readonly CheckBox _kuitan = new() { Text = "Куітан (прості з відкритою рукою)", AutoSize = true };
     private readonly CheckBox _redFives = new() { Text = "Акадора (червоні п'ятірки)", AutoSize = true };
     private readonly TrackBar _botDelay = new() { Minimum = 0, Maximum = UserSettings.MaxBotDelayMs, TickFrequency = 250, SmallChange = 50, LargeChange = 250, Width = 260 };
@@ -17,7 +18,7 @@ public sealed class SettingsForm : Form
     {
         Result = current;
         Text = "Налаштування";
-        ClientSize = new Size(420, 400);
+        ClientSize = new Size(420, 470);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -26,6 +27,12 @@ public sealed class SettingsForm : Form
         _mode.Items.Add("Тонсен (4 раунди)");
         _mode.Items.Add("Ханчан (8 раундів)");
         _mode.SelectedIndex = current.Mode == GameMode.Hanchan ? 1 : 0;
+        foreach (var level in Enum.GetValues<BotLevel>())
+        {
+            _level.Items.Add(BotFactory.DisplayName(level));
+        }
+
+        _level.SelectedIndex = Math.Clamp((int)current.BotLevel, 0, _level.Items.Count - 1);
         _kuitan.Checked = current.Kuitan;
         _redFives.Checked = current.RedFives;
         _botDelay.Value = Math.Clamp(current.BotDelayMs, 0, UserSettings.MaxBotDelayMs);
@@ -52,6 +59,8 @@ public sealed class SettingsForm : Form
         layout.Controls.Add(new Label { Text = " ", AutoSize = true });
         layout.Controls.Add(_kuitan);
         layout.Controls.Add(_redFives);
+        layout.Controls.Add(new Label { Text = "Складність ботів", AutoSize = true, Margin = new Padding(3, 14, 3, 0) });
+        layout.Controls.Add(_level);
         layout.Controls.Add(new Label { Text = "Пауза між діями ботів", AutoSize = true, Margin = new Padding(3, 14, 3, 0) });
         layout.Controls.Add(_botDelay);
         layout.Controls.Add(_botDelayValue);
@@ -79,6 +88,7 @@ public sealed class SettingsForm : Form
     private UserSettings Collect() => Result with
     {
         Mode = _mode.SelectedIndex == 1 ? GameMode.Hanchan : GameMode.Tonsen,
+        BotLevel = (BotLevel)_level.SelectedIndex,
         Kuitan = _kuitan.Checked,
         RedFives = _redFives.Checked,
         BotDelayMs = _botDelay.Value,

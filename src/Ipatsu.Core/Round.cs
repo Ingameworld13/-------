@@ -211,6 +211,7 @@ public sealed class Round
     /// <summary>
     /// Скиди, після яких можна оголосити Риити, і кістки, на які тоді чекатимуть.
     /// Умови: закрита рука, тенпай після скиду, щонайменше 1000 очок, у стіні лишається щонайменше 4 кістки.
+    /// Рішення замовника: скид, після якого усі очікувані кістки вже вичерпані (всі 4 копії видно), для Риити заборонений.
     /// </summary>
     public IReadOnlyDictionary<TileKind, IReadOnlyList<TileKind>> RiichiOptions()
     {
@@ -227,8 +228,59 @@ public sealed class Round
             return none;
         }
 
-        return HandAnalyzer.TenpaiDiscards(player.ConcealedCounts(), player.Melds.Count, player.MeldedCounts());
+        // Мертве очікування (усі копії очікуваних кісток уже бачить гравець) — Рииті не дозволяємо.
+        var visible = VisibleTileCounts(CurrentSeat);
+        var live = new Dictionary<TileKind, IReadOnlyList<TileKind>>();
+        foreach (var (discard, waits) in HandAnalyzer.TenpaiDiscards(player.ConcealedCounts(), player.Melds.Count, player.MeldedCounts()))
+        {
+            if (waits.Any(w => Tile.CopiesPerKind - visible[w.Index] > 0))
+            {
+                live[discard] = waits;
+            }
+        }
+
+        return live;
     }
+
+    /// <summary>
+    /// Кістки, які бачить гравець <paramref name="seat"/>: своя рука, усі скиди (крім вкрадених — вони в злиттях),
+    /// усі злиття і відкриті індикатори дори. Індекс масиву — <see cref="TileKind.Index"/>.
+    /// </summary>
+    public int[] VisibleTileCounts(int seat)
+    {
+        var visible = new int[TileKind.Count];
+        foreach (var tile in Players[seat].Hand)
+        {
+            visible[tile.Kind.Index]++;
+        }
+
+        foreach (var p in Players)
+        {
+            foreach (var d in p.Discards.Where(d => !d.Called))
+            {
+                visible[d.Tile.Kind.Index]++;
+            }
+
+            foreach (var meld in p.Melds)
+            {
+                foreach (var tile in meld.Tiles)
+                {
+                    visible[tile.Kind.Index]++;
+                }
+            }
+        }
+
+        foreach (var indicator in Wall.DoraIndicators)
+        {
+            visible[indicator.Kind.Index]++;
+        }
+
+        return visible;
+    }
+
+    /// <summary>Скільки копій кістки гравець <paramref name="seat"/> ще не бачить (у стіні або в руках інших), 0..4.</summary>
+    public int UnseenCount(int seat, TileKind kind) =>
+        Math.Max(0, Tile.CopiesPerKind - VisibleTileCounts(seat)[kind.Index]);
 
     /// <summary>
     /// Оголосити Риити, скинувши кістку <paramref name="tile"/>. Ставка 1000 сплачується, лише якщо на цю кістку

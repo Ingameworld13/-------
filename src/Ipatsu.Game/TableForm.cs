@@ -35,13 +35,13 @@ public sealed class TableForm : Form
     public TableForm(UserSettings settings)
     {
         _settings = settings;
-        _controller = new GameController(new Match(settings.ToGameSettings()));
+        _controller = new GameController(new Match(settings.ToGameSettings()), _ => BotFactory.Create(settings.BotLevel));
         _controller.EventRaised += OnGameEvent;
         _canvas = new TableCanvas(_controller) { Dock = DockStyle.Fill };
 
         Text = "Іпацу — стіл";
-        ClientSize = new Size(1100, 840);
-        MinimumSize = new Size(900, 680);
+        ClientSize = new Size(1180, 880);
+        MinimumSize = new Size(960, 720);
         StartPosition = FormStartPosition.CenterParent;
         KeyPreview = true;
 
@@ -338,7 +338,7 @@ public sealed class TableForm : Form
             ControllerState.WaitingForHumanTurn when _canvas.RiichiMode =>
                 "Риити: оберіть кістку для скиду (підсвічені) — клік піднімає, другий клік скидає.",
             ControllerState.WaitingForHumanTurn =>
-                "Ваш хід: клікніть кістку, щоб підняти, і ще раз — щоб скинути.",
+                "Ваш хід: клікніть кістку, щоб підняти, і ще раз — щоб скинути. Наведіть на кістку — побачите очікування після скиду.",
             ControllerState.WaitingForHumanReaction =>
                 _controller.RonTimeLeft is { } left
                     ? $"Реакція на скид: Рон конфліктує з ботом, лишилось {left.TotalSeconds:0.0} с."

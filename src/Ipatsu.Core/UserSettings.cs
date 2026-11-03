@@ -23,6 +23,9 @@ public sealed record UserSettings
 
     public bool RedFives { get; init; }
 
+    /// <summary>Складність ботів: легкий, середній, важкий.</summary>
+    public BotLevel BotLevel { get; init; } = BotLevel.Normal;
+
     /// <summary>Пауза між діями ботів, мс (0 — миттєво).</summary>
     public int BotDelayMs { get; init; } = 600;
 
@@ -42,6 +45,7 @@ public sealed record UserSettings
         BotDelayMs = Math.Clamp(BotDelayMs, 0, MaxBotDelayMs),
         Volume = Math.Clamp(Volume, 0, 100),
         Mode = Enum.IsDefined(Mode) ? Mode : GameMode.Tonsen,
+        BotLevel = Enum.IsDefined(BotLevel) ? BotLevel : BotLevel.Normal,
     };
 
     public static UserSettings Load(string? path = null)

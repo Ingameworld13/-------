@@ -10,11 +10,11 @@ namespace Ipatsu.Game;
 /// </summary>
 public sealed class TableCanvas : Control
 {
-    private const float WorldSize = 760f;
-    private const float DiscardW = 24f;
-    private const float DiscardH = 32f;
-    private const float BackW = 20f;
-    private const float BackH = 28f;
+    private const float WorldSize = 740f;
+    private const float DiscardW = 28f;
+    private const float DiscardH = 37f;
+    private const float BackW = 24f;
+    private const float BackH = 33f;
 
     private static readonly Color Felt = Color.FromArgb(30, 94, 64);
     private static readonly IReadOnlyDictionary<TileKind, IReadOnlyList<TileKind>> NoRiichi =
@@ -33,6 +33,9 @@ public sealed class TableCanvas : Control
     private Round? _riichiRound;
     private string _riichiKey = string.Empty;
     private IReadOnlyDictionary<TileKind, IReadOnlyList<TileKind>> _riichiOptions = NoRiichi;
+    private Round? _hintRound;
+    private string _hintKey = string.Empty;
+    private IReadOnlyDictionary<TileKind, IReadOnlyList<TileKind>> _hintTenpai = NoRiichi;
 
     public TableCanvas(GameController controller)
     {
@@ -216,12 +219,13 @@ public sealed class TableCanvas : Control
 
         DrawLabels(g, round, human, worldH);
         DrawHumanHand(g, round, human, tw, th);
+        DrawWaitHint(g, round, human, th);
         DrawRonBar(g);
     }
 
     private (float Width, float Height) HandTileSize()
     {
-        var tw = Math.Clamp((Width - 380f) / 14f, 26f, 46f);
+        var tw = Math.Clamp((Width - 300f) / 14f, 30f, 58f);
         return (tw, tw * 1.4f);
     }
 
@@ -260,19 +264,19 @@ public sealed class TableCanvas : Control
                 continue;
             }
 
-            TileRenderer.Draw(g, new RectangleF(x, 308f, BackW - 1f, BackH), tile, faceDown: !faceUp);
+            TileRenderer.Draw(g, new RectangleF(x, 292f, BackW - 1f, BackH), tile, faceDown: !faceUp);
             x += BackW;
         }
 
         if (hasDraw)
         {
             var draw = p.Hand.First(t => t.Id == lastId);
-            TileRenderer.Draw(g, new RectangleF(x + 8f, 308f, BackW - 1f, BackH), draw, faceDown: !faceUp);
+            TileRenderer.Draw(g, new RectangleF(x + 8f, 292f, BackW - 1f, BackH), draw, faceDown: !faceUp);
         }
 
         // Злиття суперника.
         var meldW = MeldRowWidth(p.Melds, BackW);
-        DrawMeldRow(g, p.Melds, 190f - meldW, 342f, BackW, BackH);
+        DrawMeldRow(g, p.Melds, 190f - meldW, 328f, BackW, BackH);
     }
 
     private static float MeldRowWidth(IReadOnlyList<Meld> melds, float tileW) =>
@@ -408,6 +412,79 @@ public sealed class TableCanvas : Control
         var dim = turn && !pickable;
         TileRenderer.Draw(g, rect, tile, dim: dim, outline: outline);
         _handHits.Add((new RectangleF(x, baseY - 14f, tw, th + 14f), tile));
+    }
+
+    /// <summary>Скиди гравця, що дають тенпай, і очікувані кістки (кешується між кадрами).</summary>
+    private IReadOnlyDictionary<TileKind, IReadOnlyList<TileKind>> TenpaiDiscards(Round round)
+    {
+        var me = round.Players[_controller.HumanSeat];
+        var key = $"{round.CurrentSeat}|{round.Phase}|{me.Hand.Count}|{me.LastDraw?.Id}|{me.Discards.Count}|{me.Melds.Count}";
+        if (!ReferenceEquals(round, _hintRound) || key != _hintKey)
+        {
+            _hintRound = round;
+            _hintKey = key;
+            _hintTenpai = HandAnalyzer.TenpaiDiscards(me.ConcealedCounts(), me.Melds.Count, me.MeldedCounts());
+        }
+
+        return _hintTenpai;
+    }
+
+    /// <summary>
+    /// Підказка: для кістки під курсором або піднятої — яких кісток бракує до перемоги після скиду і скільки їх ще лишилось.
+    /// </summary>
+    private void DrawWaitHint(Graphics g, Round round, int human, float th)
+    {
+        if (_controller.State != ControllerState.WaitingForHumanTurn || (_selectedId ?? _hoverId) is not { } focusId)
+        {
+            return;
+        }
+
+        var me = round.Players[human];
+        Tile? focus = null;
+        foreach (var tile in me.Hand)
+        {
+            if (tile.Id == focusId)
+            {
+                focus = tile;
+            }
+        }
+
+        if (focus is not { } chosen || !TenpaiDiscards(round).TryGetValue(chosen.Kind, out var waits))
+        {
+            return;
+        }
+
+        var counts = waits.Select(w => (Kind: w, Left: round.UnseenCount(human, w))).ToList();
+        var total = counts.Sum(c => c.Left);
+        var title = total > 0
+            ? $"Після скиду {chosen.Kind.DisplayName}: чекаєте (ще в грі: {total})"
+            : $"Після скиду {chosen.Kind.DisplayName}: всі очікувані кістки вичерпані — Риити неможливе";
+
+        const float tileW = 30f;
+        const float tileH = 42f;
+        const float itemW = 40f;
+        var titleSize = g.MeasureString(title, LabelFont);
+        var width = Math.Max(titleSize.Width, counts.Count * itemW) + 24f;
+        var height = 28f + tileH + 22f;
+        var x = 16f;
+        var y = Height - th - 12f - 14f - height - 8f;
+
+        var panel = new RectangleF(x, y, width, height);
+        using (var path = TileRenderer.RoundedRect(panel, 8f))
+        using (var back = new SolidBrush(Color.FromArgb(225, 10, 30, 22)))
+        {
+            g.FillPath(back, path);
+        }
+
+        g.DrawString(title, LabelFont, total > 0 ? Brushes.White : Brushes.OrangeRed, x + 12f, y + 6f);
+        for (var i = 0; i < counts.Count; i++)
+        {
+            var left = counts[i].Left;
+            var tx = x + 12f + (i * itemW);
+            TileRenderer.Draw(g, new RectangleF(tx, y + 28f, tileW, tileH), new Tile(counts[i].Kind, 0), dim: left == 0);
+            g.DrawString($"×{left}", SmallFont, left == 0 ? Brushes.OrangeRed : Brushes.White,
+                new RectangleF(tx - 4f, y + 28f + tileH + 2f, tileW + 8f, 18f), Centered);
+        }
     }
 
     private void DrawRonBar(Graphics g)

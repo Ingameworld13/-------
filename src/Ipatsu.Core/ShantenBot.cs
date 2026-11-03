@@ -8,8 +8,15 @@ namespace Ipatsu.Core;
 public sealed class ShantenBot : IBot
 {
     private readonly Random _random;
+    private readonly ShantenBotOptions _options;
 
-    public ShantenBot(Random? random = null) => _random = random ?? new Random();
+    /// <param name="random">Джерело випадковості (для відтворюваних тестів).</param>
+    /// <param name="options">Рівень складності: помилки, захист, злиття, Риити; за замовчуванням — «середній».</param>
+    public ShantenBot(Random? random = null, ShantenBotOptions? options = null)
+    {
+        _random = random ?? new Random();
+        _options = options ?? new ShantenBotOptions();
+    }
 
     public bool ShouldTsumo(Round round, int seat) => true;
 
@@ -23,6 +30,12 @@ public sealed class ShantenBot : IBot
         if (options.CanRon)
         {
             return Reaction.Ron;
+        }
+
+        // Легкий бот не краде; важкий не краде, коли хтось у Риити (захист).
+        if (!_options.UseCalls || (_options.Defensive && Threats(round, seat).Count > 0))
+        {
+            return Reaction.Pass;
         }
 
         var player = round.Players[seat];
@@ -76,7 +89,7 @@ public sealed class ShantenBot : IBot
     public TileKind? ChooseKan(Round round, int seat)
     {
         var player = round.Players[seat];
-        if (player.IsRiichi)
+        if (player.IsRiichi || !_options.UseCalls)
         {
             return null;
         }
@@ -114,7 +127,7 @@ public sealed class ShantenBot : IBot
     public Tile? ChooseRiichi(Round round, int seat)
     {
         var options = round.RiichiOptions();
-        if (options.Count == 0)
+        if (!_options.UseRiichi || options.Count == 0)
         {
             return null;
         }
@@ -147,6 +160,12 @@ public sealed class ShantenBot : IBot
         if (round.MustDiscardDrawnTile && player.LastDraw is { } drawn)
         {
             return drawn;
+        }
+
+        // Легкий рівень: іноді скидає випадкову кістку.
+        if (_options.MistakeRate > 0 && _random.NextDouble() < _options.MistakeRate)
+        {
+            return player.Hand[_random.Next(player.Hand.Count)];
         }
 
         var meldCount = player.Melds.Count;
@@ -184,6 +203,13 @@ public sealed class ShantenBot : IBot
             }
 
             best.AddRange(player.Hand.Where(t => t.Kind == kind));
+        }
+
+        // Важкий рівень: якщо хтось у Риити і рука ще далеко від тенпай — скидає безпечнішу кістку.
+        if (_options.Defensive && bestShanten >= 1 && Threats(round, seat) is { Count: > 0 } threats
+            && ChooseSafestDiscard(player, threats, shantenByKind, bestShanten, best, visible) is { } safe)
+        {
+            return safe;
         }
 
         var plain = best.Where(t => !t.IsRed).ToList();
@@ -241,6 +267,74 @@ public sealed class ShantenBot : IBot
         }
 
         return relevant;
+    }
+
+    private static List<Player> Threats(Round round, int seat) =>
+        round.Players.Where(p => p.Seat != seat && p.IsRiichi).ToList();
+
+    /// <summary>
+    /// Захист: у 1-шантені тисне, якщо ефективний скид відносно безпечний; у 2+ — шукає найбезпечнішу кістку.
+    /// Повертає null, якщо звичайний (ефективний) скид уже найбезпечніший або безпечної альтернативи немає.
+    /// </summary>
+    private static Tile? ChooseSafestDiscard(
+        Player player,
+        List<Player> threats,
+        List<(TileKind Kind, int Shanten)> shantenByKind,
+        int bestShanten,
+        List<Tile> efficient,
+        int[] visible)
+    {
+        var efficientDanger = efficient.Count == 0 ? int.MaxValue : efficient.Min(t => Danger(t.Kind, threats, visible));
+        if (bestShanten == 1 && efficientDanger <= 3)
+        {
+            return null;
+        }
+
+        var safer = shantenByKind
+            .Select(x => (x.Kind, x.Shanten, Danger: Danger(x.Kind, threats, visible)))
+            .Where(x => x.Danger < efficientDanger)
+            .OrderBy(x => x.Danger)
+            .ThenBy(x => x.Shanten)
+            .ToList();
+        if (safer.Count == 0)
+        {
+            return null;
+        }
+
+        return player.Hand.Where(t => t.Kind == safer[0].Kind).OrderBy(t => t.IsRed).First();
+    }
+
+    /// <summary>
+    /// Оцінка небезпеки кістки (0 — безпечна): вже скидалася тим гравцем — 0; честь, яку вже видно тричі, — 1;
+    /// інакше честь 3, крайня 4, 2/8 — 5, середні числа — 6. Береться найгірша за усіма загрозами.
+    /// </summary>
+    private static int Danger(TileKind kind, IEnumerable<Player> threats, int[] visible)
+    {
+        var worst = 0;
+        foreach (var threat in threats)
+        {
+            int danger;
+            if (threat.Discards.Any(d => d.Tile.Kind == kind))
+            {
+                danger = 0;
+            }
+            else if (kind.IsHonor)
+            {
+                danger = visible[kind.Index] >= 3 ? 1 : 3;
+            }
+            else if (kind.IsTerminal)
+            {
+                danger = 4;
+            }
+            else
+            {
+                danger = kind.Value is 2 or 8 ? 5 : 6;
+            }
+
+            worst = Math.Max(worst, danger);
+        }
+
+        return worst;
     }
 
     /// <summary>Скільки кісток у стіні/руках інших ще можуть наблизити руку (за видимою інформацією).</summary>

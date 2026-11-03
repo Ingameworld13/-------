@@ -3,7 +3,7 @@ using Ipatsu.Core;
 namespace Ipatsu.Game;
 
 /// <summary>
-/// Д4. Вікно столу: полотно з кістками, кнопки дій (Цумо, Рон, Риити, Кан, Пон, Ти, Пас), лог подій.
+/// Д4. Вікно столу: полотно з кістками, кнопки дій (Цумо, Рон, Риити, Кан, Пон, Ти, Пас).
 /// Людина грає на місці <see cref="GameController.HumanSeat"/>, інші три місця — боти.
 /// Гарячі клавіші: Пробіл — Пас, Enter — Цумо/Рон, Esc — скасувати вибір.
 /// </summary>
@@ -15,7 +15,6 @@ public sealed class TableForm : Form
     private readonly GameController _controller;
     private readonly TableCanvas _canvas;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = TickMs };
-    private readonly ListBox _log = new() { Dock = DockStyle.Bottom, Height = 96, Font = new Font("Consolas", 9), HorizontalScrollbar = true };
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0) };
 
     private readonly Button _tsumo = ActionButton("Цумо", Color.FromArgb(190, 40, 40));
@@ -36,7 +35,6 @@ public sealed class TableForm : Form
     {
         _settings = settings;
         _controller = new GameController(new Match(settings.ToGameSettings()), _ => BotFactory.Create(settings.BotLevel));
-        _controller.EventRaised += OnGameEvent;
         _canvas = new TableCanvas(_controller) { Dock = DockStyle.Fill };
 
         Text = "Іпацу — стіл";
@@ -59,7 +57,6 @@ public sealed class TableForm : Form
         Controls.Add(_canvas);
         Controls.Add(actionBar);
         Controls.Add(_status);
-        Controls.Add(_log);
 
         _canvas.TileChosen += OnTileChosen;
         _tsumo.Click += (_, _) => TryAct(() => _controller.HumanTsumo());
@@ -93,7 +90,6 @@ public sealed class TableForm : Form
     private void StartNextRound()
     {
         _next.Visible = false;
-        _log.Items.Clear();
         _sinceStepMs = 0;
         _actionSignature = string.Empty;
         _resultShown = false;
@@ -347,43 +343,5 @@ public sealed class TableForm : Form
             ControllerState.MatchEnded => $"Партію завершено: {match.EndReason}.",
             _ => "Ходять боти…",
         };
-    }
-
-    private void OnGameEvent(GameEvent e)
-    {
-        var round = _controller.Round!;
-        var who = e.Seat >= 0 ? round.Players[e.Seat].Name : string.Empty;
-        var text = e.Type switch
-        {
-            GameEventType.RoundStarted => $"— Новий раунд, дилер: {round.Players[e.Seat].Name}",
-            GameEventType.Drew => $"{who} бере {e.Tile}",
-            GameEventType.Discarded => $"{who} скидає {e.Tile}{(e.Riichi ? " (Риити!)" : string.Empty)}",
-            GameEventType.Called => $"{who}: {DescribeMeld(e.Meld!)}",
-            GameEventType.ClosedKan => $"{who}: закритий {DescribeMeld(e.Meld!)}",
-            GameEventType.AddedKan => $"{who}: {DescribeMeld(e.Meld!)} (з Пона)",
-            GameEventType.RoundEnded => DescribeResult(round, e.Result!),
-            GameEventType.MatchEnded => "=== Кінець партії ===",
-            _ => e.Type.ToString(),
-        };
-
-        _log.Items.Add(text);
-        _log.TopIndex = Math.Max(0, _log.Items.Count - 1);
-    }
-
-    private static string DescribeMeld(Meld meld) =>
-        $"{meld.Kind} {string.Join(string.Empty, meld.Tiles.Select(t => t.ToString()))}";
-
-    private static string DescribeResult(Round round, RoundResult result)
-    {
-        if (result.Outcome == RoundOutcome.ExhaustiveDraw)
-        {
-            return "Нічия (кістки закінчились)";
-        }
-
-        var winner = round.Players[result.WinnerSeat!.Value].Name;
-        var how = result.FromSeat is { } from ? $"Рон на {round.Players[from].Name}" : "Цумо";
-        var score = result.Score;
-        var yaku = score is null ? string.Empty : $": {string.Join(", ", score.Yaku.Select(y => y.Name))} — {score.Han} хан {score.Fu} фу";
-        return $"{winner}: {how}{yaku}";
     }
 }

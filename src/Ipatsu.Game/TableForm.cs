@@ -26,6 +26,7 @@ public sealed class TableForm : Form
     private readonly Button _pass = ActionButton("Пас", Color.FromArgb(90, 90, 90));
     private readonly Button _next = new() { Text = "Наступний раунд", Width = 160, Height = 38, Visible = false };
     private readonly Button _menu = new() { Text = "У меню", Width = 100, Height = 38 };
+    private readonly Button _rules = new() { Text = "Правила (F1)", Width = 110, Height = 38 };
 
     private string _actionSignature = string.Empty;
     private int _sinceStepMs;
@@ -46,8 +47,9 @@ public sealed class TableForm : Form
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(6, 4, 0, 0), WrapContents = false };
         actions.Controls.AddRange(new Control[] { _tsumo, _ron, _riichi, _kan, _pon, _chi, _pass });
 
-        var right = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 290, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 4, 6, 0) };
+        var right = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 400, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 4, 6, 0) };
         right.Controls.Add(_menu);
+        right.Controls.Add(_rules);
         right.Controls.Add(_next);
 
         var actionBar = new Panel { Dock = DockStyle.Bottom, Height = 48 };
@@ -68,6 +70,7 @@ public sealed class TableForm : Form
         _chi.Click += (_, _) => OnChiClicked();
         _next.Click += (_, _) => StartNextRound();
         _menu.Click += (_, _) => Close();
+        _rules.Click += (_, _) => ShowRules();
         _timer.Tick += (_, _) => OnTick();
         KeyDown += OnFormKeyDown;
         Shown += (_, _) => StartNextRound();
@@ -275,6 +278,10 @@ public sealed class TableForm : Form
                 _ron.PerformClick();
                 e.Handled = true;
                 break;
+            case Keys.F1:
+                ShowRules();
+                e.Handled = true;
+                break;
             case Keys.Escape:
                 _canvas.RiichiMode = false;
                 _canvas.ClearSelection();
@@ -282,6 +289,22 @@ public sealed class TableForm : Form
                 Refresh2();
                 e.Handled = true;
                 break;
+        }
+    }
+
+    /// <summary>Показує правила; поки вікно відкрите, гра на паузі (таймер зупинено), щоб боти не ходили і не спливав таймер Рон.</summary>
+    private void ShowRules()
+    {
+        var wasRunning = _timer.Enabled;
+        _timer.Stop();
+        using (var form = new RulesForm())
+        {
+            form.ShowDialog(this);
+        }
+
+        if (wasRunning && !IsDisposed)
+        {
+            _timer.Start();
         }
     }
 

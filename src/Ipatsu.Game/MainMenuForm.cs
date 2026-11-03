@@ -11,7 +11,7 @@ public sealed class MainMenuForm : Form
     {
         _settings = settings;
         Text = "Іпацу — маджонг";
-        ClientSize = new Size(360, 340);
+        ClientSize = new Size(360, 410);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -36,6 +36,7 @@ public sealed class MainMenuForm : Form
         };
         panel.Controls.Add(MakeButton("Нова гра", (_, _) => NewGame()));
         panel.Controls.Add(MakeButton("Налаштування", (_, _) => OpenSettings()));
+        panel.Controls.Add(MakeButton("Правила", (_, _) => ShowRules()));
         panel.Controls.Add(MakeButton("Вихід", (_, _) => Close()));
 
         Controls.Add(panel);
@@ -56,6 +57,12 @@ public sealed class MainMenuForm : Form
         };
         button.Click += onClick;
         return button;
+    }
+
+    private void ShowRules()
+    {
+        using var form = new RulesForm();
+        form.ShowDialog(this);
     }
 
     private void OpenSettings()

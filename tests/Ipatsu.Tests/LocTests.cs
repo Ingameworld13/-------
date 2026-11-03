@@ -83,7 +83,7 @@ public class LocTests
         {
             new UserSettings { Language = Language.English }.Save(path);
             Assert.Equal(Language.English, UserSettings.Load(path).Language);
-            Assert.Equal(Language.Uk, (new UserSettings { Language = (Language)99 }).Normalize().Language);
+            Assert.Equal(Language.English, (new UserSettings { Language = (Language)99 }).Normalize().Language);
         }
         finally
         {

@@ -33,7 +33,7 @@ public sealed record UserSettings
     public int Volume { get; init; } = 70;
 
     /// <summary>Мова інтерфейсу (українська за замовчуванням).</summary>
-    public Language Language { get; init; } = Language.Uk;
+    public Language Language { get; init; } = Language.English;
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Ipatsu", "settings.json");
@@ -49,7 +49,7 @@ public sealed record UserSettings
         Volume = Math.Clamp(Volume, 0, 100),
         Mode = Enum.IsDefined(Mode) ? Mode : GameMode.Tonsen,
         BotLevel = Enum.IsDefined(BotLevel) ? BotLevel : BotLevel.Normal,
-        Language = Enum.IsDefined(Language) ? Language : Language.Uk,
+        Language = Enum.IsDefined(Language) ? Language : Language.English,
     };
 
     public static UserSettings Load(string? path = null)

@@ -16,6 +16,7 @@ public enum MatchEndReason
 public sealed class Match
 {
     private readonly Random _random;
+    private IReadOnlyList<TileKind>? _riggedHumanHand;
 
     public Match(GameSettings? settings = null)
     {
@@ -60,6 +61,24 @@ public sealed class Match
 
     public MatchEndReason? EndReason { get; private set; }
 
+    /// <summary>13 різних кісток Кокуші мусо (Тринадцять сиріт): усі кінцеві й honor-кістки.</summary>
+    public static IReadOnlyList<TileKind> ThirteenOrphans() =>
+        TileKind.All().Where(k => k.IsTerminalOrHonor).ToList();
+
+    /// <summary>
+    /// Пасхалка: у найближчому раунді людина отримає саме ці 13 кісток. Діє один раунд, далі роздача звичайна.
+    /// </summary>
+    public void RigHumanStartingHand(IReadOnlyList<TileKind> kinds)
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+        if (kinds.Count != Round.HandSize)
+        {
+            throw new ArgumentException("Потрібно рівно 13 кісток.", nameof(kinds));
+        }
+
+        _riggedHumanHand = kinds.ToList();
+    }
+
     /// <summary>Починає новий раунд з новою перемішаною стіною та роздачею.</summary>
     public Round StartRound()
     {
@@ -79,6 +98,13 @@ public sealed class Match
         }
 
         var wall = new Wall(TileSet.CreateFullSet(Settings.RedFives), _random);
+        if (_riggedHumanHand is { } rigged)
+        {
+            _riggedHumanHand = null;
+            var turnsBeforeHuman = (Settings.HumanSeat - DealerSeat + Round.PlayerCount) % Round.PlayerCount;
+            wall.Arrange(turnsBeforeHuman * Round.HandSize, rigged);
+        }
+
         var round = new Round(Players, wall, DealerSeat, RoundWind, _random);
         round.Kuitan = Settings.Kuitan;
         round.Deal();

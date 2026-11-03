@@ -47,6 +47,44 @@ public sealed class Wall
     /// <summary>Скільки разів брали кістку з мертвої стіни після Кану.</summary>
     public int RinshanDrawn => _rinshanDrawn;
 
+    /// <summary>
+    /// Підлаштовує порядок стіни до роздачі: кістки з позиції <paramref name="position"/> (рахуючи від наступної до
+    /// добору) стають заданих видів. Кожна потрібна кістка береться з іншого місця стіни, тож набір лишається повним.
+    /// </summary>
+    public void Arrange(int position, IReadOnlyList<TileKind> kinds)
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+        var start = _nextLive + position;
+        if (position < 0 || start + kinds.Count > _liveEnd)
+        {
+            throw new ArgumentOutOfRangeException(nameof(position), "Діапазон виходить за межі живої стіни.");
+        }
+
+        for (var i = 0; i < kinds.Count; i++)
+        {
+            var target = start + i;
+            var source = -1;
+            for (var j = 0; j < _tiles.Length; j++)
+            {
+                if (_tiles[j].Kind == kinds[i] && (j < start || j >= target))
+                {
+                    source = j;
+                    if (j == target)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if (source < 0)
+            {
+                throw new ArgumentException($"У стіні немає кістки {kinds[i]}.", nameof(kinds));
+            }
+
+            (_tiles[target], _tiles[source]) = (_tiles[source], _tiles[target]);
+        }
+    }
+
     /// <summary>Узяти кістку з живої стіни (звичайний добір).</summary>
     public Tile DrawLive()
     {

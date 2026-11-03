@@ -5,7 +5,10 @@ namespace Ipatsu.Game;
 /// <summary>Головне меню: нова гра, налаштування, правила, вихід.</summary>
 public sealed class MainMenuForm : Form
 {
+    private readonly SecretCode _secretCode = new(new[] { "Y", "A", "K", "U", "Z", "A" });
     private UserSettings _settings;
+    private bool _secretArmed;
+    private Label? _title;
 
     public MainMenuForm(UserSettings settings)
     {
@@ -15,6 +18,8 @@ public sealed class MainMenuForm : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         BackColor = Color.FromArgb(24, 54, 40);
+        KeyPreview = true;
+        KeyDown += OnSecretKey;
         BuildUi();
     }
 
@@ -26,6 +31,7 @@ public sealed class MainMenuForm : Form
 
         var title = new Label
         {
+            Name = "title",
             Text = Loc.T("ІПАЦУ"),
             ForeColor = Color.Gold,
             Font = new Font("Segoe UI", 30, FontStyle.Bold),
@@ -48,6 +54,32 @@ public sealed class MainMenuForm : Form
 
         Controls.Add(panel);
         Controls.Add(title);
+        _title = title;
+        ShowSecretState();
+    }
+
+    /// <summary>Пасхалка: ввід Y-A-K-U-Z-A у меню; заголовок ледь червоніє, доки не натиснуто «Нова гра».</summary>
+    private void OnSecretKey(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode is Keys.ShiftKey or Keys.ControlKey or Keys.Menu or Keys.LWin or Keys.RWin or Keys.CapsLock)
+        {
+            return;
+        }
+
+        if (_secretCode.Push(e.KeyCode.ToString()))
+        {
+            _secretArmed = true;
+            _secretCode.Reset();
+            ShowSecretState();
+        }
+    }
+
+    private void ShowSecretState()
+    {
+        if (_title is not null)
+        {
+            _title.ForeColor = _secretArmed ? Color.FromArgb(220, 60, 60) : Color.Gold;
+        }
     }
 
     private static Button MakeButton(string text, EventHandler onClick)
@@ -100,8 +132,12 @@ public sealed class MainMenuForm : Form
 
     private void NewGame()
     {
+        var thirteenOrphans = _secretArmed;
+        _secretArmed = false;
+        ShowSecretState();
+
         Hide();
-        using (var table = new TableForm(_settings))
+        using (var table = new TableForm(_settings, thirteenOrphans))
         {
             table.ShowDialog(this);
         }

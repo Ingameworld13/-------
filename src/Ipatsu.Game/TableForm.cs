@@ -52,10 +52,16 @@ public sealed class TableForm : Form
         return true;
     }
 
-    public TableForm(UserSettings settings)
+    public TableForm(UserSettings settings, bool thirteenOrphans = false)
     {
         _settings = settings;
-        _controller = new GameController(new Match(settings.ToGameSettings()), _ => BotFactory.Create(settings.BotLevel));
+        var match = new Match(settings.ToGameSettings());
+        if (thirteenOrphans)
+        {
+            match.RigHumanStartingHand(Match.ThirteenOrphans());
+        }
+
+        _controller = new GameController(match, _ => BotFactory.Create(settings.BotLevel));
         _canvas = new TableCanvas(_controller) { Dock = DockStyle.Fill };
         _canvas.AnimationsEnabled = settings.Animations && settings.BotDelayMs > 0;
         _audio = new AudioEngine(settings.Volume);

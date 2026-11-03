@@ -37,7 +37,6 @@ public sealed class TableCanvas : Control
     private Round? _hintRound;
     private string _hintKey = string.Empty;
     private IReadOnlyDictionary<TileKind, IReadOnlyList<TileKind>> _hintTenpai = NoRiichi;
-    private IReadOnlyList<TileKind> _hintWaits = Array.Empty<TileKind>();
 
     public TableCanvas(GameController controller)
     {
@@ -436,122 +435,72 @@ public sealed class TableCanvas : Control
         _hintKey = key;
         var concealed = me.ConcealedCounts();
         _hintTenpai = HandAnalyzer.TenpaiDiscards(concealed, me.Melds.Count, me.MeldedCounts());
-        _hintWaits = HandAnalyzer.GetWaits(concealed, me.Melds.Count, me.MeldedCounts());
-    }
-
-    private TileKind? FocusedKind(Round round, int human)
-    {
-        if ((_selectedId ?? _hoverId) is not { } focusId)
-        {
-            return null;
-        }
-
-        foreach (var tile in round.Players[human].Hand)
-        {
-            if (tile.Id == focusId)
-            {
-                return tile.Kind;
-            }
-        }
-
-        return null;
     }
 
     /// <summary>
-    /// Постійна підказка: яких кісток вам не вистачає для перемоги і скільки їх ще лишилось у грі (×N).
-    /// Під час вашого ходу (14 кісток) — окремий рядок для кожного скиду, що дає тенпай; інакше — очікування вашої руки.
-    /// Рядок кістки під курсором (або піднятої) виділяється. Для Риити позначено, чи воно можливе.
+    /// Підказка Риити: лише в режимі Риити, коли кістку піднято (перший клік) — яких кісток бракує для перемоги
+    /// після її скиду і скільки їх ще в грі (×N). Другий клік скидає кістку, і підказка зникає.
     /// </summary>
     private void DrawWaitPanel(Graphics g, Round round, int human, float th)
     {
-        RefreshHintCache(round);
-        var visible = round.VisibleTileCounts(human);
-        int Left(TileKind kind) => Math.Max(0, Tile.CopiesPerKind - visible[kind.Index]);
-
-        var rows = new List<(TileKind? Discard, IReadOnlyList<TileKind> Waits)>();
-        string title;
-        if (_hintTenpai.Count > 0)
-        {
-            title = "Що потрібно для перемоги (залежно від скиду):";
-            foreach (var option in _hintTenpai.OrderByDescending(o => o.Value.Sum(Left)).ThenBy(o => o.Key.Index).Take(5))
-            {
-                rows.Add((option.Key, option.Value));
-            }
-        }
-        else if (_hintWaits.Count > 0)
-        {
-            title = "Ви чекаєте на:";
-            rows.Add((null, _hintWaits));
-        }
-        else
+        if (!RiichiMode || _controller.State != ControllerState.WaitingForHumanTurn || _selectedId is not { } selectedId)
         {
             return;
         }
 
-        var me = round.Players[human];
-        var riichiPossible = _controller.State == ControllerState.WaitingForHumanTurn && me.IsHandClosed && !me.IsRiichi;
-        var focus = FocusedKind(round, human);
-        var options = RiichiOptions;
+        Tile? selected = null;
+        foreach (var tile in round.Players[human].Hand)
+        {
+            if (tile.Id == selectedId)
+            {
+                selected = tile;
+            }
+        }
 
+        if (selected is not { } chosen)
+        {
+            return;
+        }
+
+        RefreshHintCache(round);
+        if (!_hintTenpai.TryGetValue(chosen.Kind, out var waits))
+        {
+            return;
+        }
+
+        var visible = round.VisibleTileCounts(human);
+        const string title = "Для перемоги потрібно (ще клік — скинути з Риити):";
         const float tileW = 26f;
         const float tileH = 36f;
         const float itemW = 58f;
-        const float rowH = 44f;
         const float prefixW = 62f;
-        const float markW = 150f;
 
         var titleSize = g.MeasureString(title, LabelFont);
-        var widest = rows.Max(r => (r.Discard is null ? 0f : prefixW) + (r.Waits.Count * itemW) + (r.Discard is not null && riichiPossible ? markW : 0f));
-        var width = Math.Max(titleSize.Width, widest) + 24f;
-        var height = 30f + (rows.Count * rowH) + 6f;
+        var width = Math.Max(titleSize.Width, prefixW + (waits.Count * itemW)) + 24f;
+        var height = 30f + tileH + 14f;
         var x = 16f;
         var y = Height - th - 12f - 14f - height - 8f;
 
-        var panel = new RectangleF(x, y, width, height);
-        using (var path = TileRenderer.RoundedRect(panel, 8f))
+        using (var path = TileRenderer.RoundedRect(new RectangleF(x, y, width, height), 8f))
         using (var back = new SolidBrush(Color.FromArgb(225, 10, 30, 22)))
         {
             g.FillPath(back, path);
         }
 
         g.DrawString(title, LabelFont, Brushes.White, x + 12f, y + 6f);
-        for (var i = 0; i < rows.Count; i++)
+        var ix = x + 12f;
+        var ry = y + 30f;
+        TileRenderer.Draw(g, new RectangleF(ix, ry, tileW, tileH), new Tile(chosen.Kind, 0), outline: Color.Gold);
+        g.DrawString("→", InfoFont, Brushes.White, new RectangleF(ix + tileW, ry, prefixW - tileW, tileH), Centered);
+        ix += prefixW;
+
+        foreach (var wait in waits)
         {
-            var (discard, waits) = rows[i];
-            var ry = y + 30f + (i * rowH);
-            if (discard is { } d && focus == d)
-            {
-                using var pen = new Pen(Color.Gold, 2f);
-                using var focusPath = TileRenderer.RoundedRect(new RectangleF(x + 6f, ry - 2f, width - 12f, rowH - 2f), 6f);
-                g.DrawPath(pen, focusPath);
-            }
-
-            var ix = x + 12f;
-            if (discard is { } discardKind)
-            {
-                TileRenderer.Draw(g, new RectangleF(ix, ry + 2f, tileW, tileH), new Tile(discardKind, 0));
-                g.DrawString("→", InfoFont, Brushes.White, new RectangleF(ix + tileW, ry + 2f, prefixW - tileW, tileH), Centered);
-                ix += prefixW;
-            }
-
-            var total = 0;
-            foreach (var wait in waits)
-            {
-                var left = Left(wait);
-                total += left;
-                TileRenderer.Draw(g, new RectangleF(ix, ry + 2f, tileW, tileH), new Tile(wait, 0), dim: left == 0);
-                g.DrawString($"×{left}", SmallFont, left == 0 ? Brushes.OrangeRed : Brushes.White,
-                    new RectangleF(ix + tileW, ry + 2f, itemW - tileW, tileH), Centered);
-                ix += itemW;
-            }
-
-            if (discard is { } kind && riichiPossible)
-            {
-                var (text, brush) = total == 0
-                    ? ("Риити неможливе: все вичерпано", Brushes.OrangeRed)
-                    : options.ContainsKey(kind) ? ("Риити можливе", Brushes.LightGreen) : (string.Empty, Brushes.White);
-                g.DrawString(text, SmallFont, brush, new RectangleF(ix + 4f, ry + 2f, markW, tileH), new StringFormat { LineAlignment = StringAlignment.Center });
-            }
+            var left = Math.Max(0, Tile.CopiesPerKind - visible[wait.Index]);
+            TileRenderer.Draw(g, new RectangleF(ix, ry, tileW, tileH), new Tile(wait, 0), dim: left == 0);
+            g.DrawString($"×{left}", SmallFont, left == 0 ? Brushes.OrangeRed : Brushes.White,
+                new RectangleF(ix + tileW, ry, itemW - tileW, tileH), Centered);
+            ix += itemW;
         }
     }
 

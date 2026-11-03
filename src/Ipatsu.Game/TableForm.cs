@@ -336,9 +336,9 @@ public sealed class TableForm : Form
         _status.Text = _controller.State switch
         {
             ControllerState.WaitingForHumanTurn when _canvas.RiichiMode =>
-                "Риити: оберіть кістку для скиду (підсвічені) — клік піднімає, другий клік скидає.",
+                "Риити: оберіть кістку (підсвічені) — перший клік показує, що потрібно для перемоги, другий клік скидає.",
             ControllerState.WaitingForHumanTurn =>
-                "Ваш хід: клікніть кістку, щоб підняти, і ще раз — щоб скинути. Наведіть на кістку — побачите очікування після скиду.",
+                "Ваш хід: клікніть кістку, щоб підняти, і ще раз — щоб скинути.",
             ControllerState.WaitingForHumanReaction =>
                 _controller.RonTimeLeft is { } left
                     ? $"Реакція на скид: Рон конфліктує з ботом, лишилось {left.TotalSeconds:0.0} с."

@@ -32,6 +32,9 @@ public sealed record UserSettings
     /// <summary>Гучність 0..100 (звуки з'являться в Д5).</summary>
     public int Volume { get; init; } = 70;
 
+    /// <summary>Мова інтерфейсу (українська за замовчуванням).</summary>
+    public Language Language { get; init; } = Language.Uk;
+
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Ipatsu", "settings.json");
 
@@ -46,6 +49,7 @@ public sealed record UserSettings
         Volume = Math.Clamp(Volume, 0, 100),
         Mode = Enum.IsDefined(Mode) ? Mode : GameMode.Tonsen,
         BotLevel = Enum.IsDefined(BotLevel) ? BotLevel : BotLevel.Normal,
+        Language = Enum.IsDefined(Language) ? Language : Language.Uk,
     };
 
     public static UserSettings Load(string? path = null)

@@ -192,54 +192,54 @@ public static class ScoreCalculator
         var windSets = sets.Count(g => g.Kind.Suit == Suit.Wind);
         if (dragonSets == 3)
         {
-            yaku.Add(new YakuEntry("Дайсянген (великі три дракони)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Дайсянген (великі три дракони)"), 13, 1));
             yakuman++;
         }
 
         if (closed && sets.Count == 4 && sets.All(g => !g.Open))
         {
-            yaku.Add(new YakuEntry("Сууанко (чотири закриті трійки)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Сууанко (чотири закриті трійки)"), 13, 1));
             yakuman++;
         }
 
         if (sets.Count(g => g.Type == GroupType.Quad) == 4)
         {
-            yaku.Add(new YakuEntry("Сууканцу (чотири кани)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Сууканцу (чотири кани)"), 13, 1));
             yakuman++;
         }
 
         if (kinds.All(k => k.IsHonor))
         {
-            yaku.Add(new YakuEntry("Цуїсо (усі благородні)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Цуїсо (усі благородні)"), 13, 1));
             yakuman++;
         }
 
         if (kinds.All(GreenKinds.Contains))
         {
-            yaku.Add(new YakuEntry("Рюїсо (усі зелені)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Рюїсо (усі зелені)"), 13, 1));
             yakuman++;
         }
 
         if (kinds.All(k => k.IsTerminal))
         {
-            yaku.Add(new YakuEntry("Чінроуто (лише термінали)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Чінроуто (лише термінали)"), 13, 1));
             yakuman++;
         }
 
         if (windSets == 4)
         {
-            yaku.Add(new YakuEntry("Дайсусі (великі чотири вітри)", 26, 2));
+            yaku.Add(new YakuEntry(Loc.T("Дайсусі (великі чотири вітри)"), 26, 2));
             yakuman += 2;
         }
         else if (windSets == 3 && pair.Suit == Suit.Wind)
         {
-            yaku.Add(new YakuEntry("Сьосусі (малі чотири вітри)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Сьосусі (малі чотири вітри)"), 13, 1));
             yakuman++;
         }
 
         if (IsNineGates(ctx, closed, concealed))
         {
-            yaku.Add(new YakuEntry("Чурен пото (дев'ять брам)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Чурен пото (дев'ять брам)"), 13, 1));
             yakuman++;
         }
 
@@ -253,7 +253,7 @@ public static class ScoreCalculator
         var isPinfu = closed && groups.All(g => !g.IsSet) && it.Wait == Wait.Ryanmen && !yakuhaiPair;
         if (isPinfu)
         {
-            yaku.Add(new YakuEntry("Пінфу", 1));
+            yaku.Add(new YakuEntry(Loc.T("Пінфу"), 1));
         }
 
         if (closed)
@@ -263,11 +263,11 @@ public static class ScoreCalculator
                 .Sum(group => group.Count() / 2);
             if (identicalPairs >= 2)
             {
-                yaku.Add(new YakuEntry("Рянпейко (дві пари однакових послідовностей)", 3));
+                yaku.Add(new YakuEntry(Loc.T("Рянпейко (дві пари однакових послідовностей)"), 3));
             }
             else if (identicalPairs == 1)
             {
-                yaku.Add(new YakuEntry("Іпейко (дві однакові послідовності)", 1));
+                yaku.Add(new YakuEntry(Loc.T("Іпейко (дві однакові послідовності)"), 1));
             }
         }
 
@@ -275,53 +275,53 @@ public static class ScoreCalculator
         {
             if (set.Kind.Suit == Suit.Dragon)
             {
-                yaku.Add(new YakuEntry($"Трійка драконів: {set.Kind.DisplayName}", 1));
+                yaku.Add(new YakuEntry(Loc.T("Трійка драконів: {0}", set.Kind.DisplayName), 1));
             }
             else if (set.Kind.Suit == Suit.Wind)
             {
                 if (set.Kind == ctx.RoundWind)
                 {
-                    yaku.Add(new YakuEntry($"Вітер раунду: {set.Kind.DisplayName}", 1));
+                    yaku.Add(new YakuEntry(Loc.T("Вітер раунду: {0}", set.Kind.DisplayName), 1));
                 }
 
                 if (set.Kind == ctx.SeatWind)
                 {
-                    yaku.Add(new YakuEntry($"Вітер гравця: {set.Kind.DisplayName}", 1));
+                    yaku.Add(new YakuEntry(Loc.T("Вітер гравця: {0}", set.Kind.DisplayName), 1));
                 }
             }
         }
 
         if (kinds.All(k => k.IsSimple) && (closed || ctx.Kuitan))
         {
-            yaku.Add(new YakuEntry("Тільки прості", 1));
+            yaku.Add(new YakuEntry(Loc.T("Тільки прості"), 1));
         }
 
         if (sets.Count == 4)
         {
-            yaku.Add(new YakuEntry("Тойтой (лише трійки)", 2));
+            yaku.Add(new YakuEntry(Loc.T("Тойтой (лише трійки)"), 2));
         }
 
         if (sets.Count(g => !g.Open) >= 3)
         {
-            yaku.Add(new YakuEntry("Саннанко (три закриті трійки)", 2));
+            yaku.Add(new YakuEntry(Loc.T("Саннанко (три закриті трійки)"), 2));
         }
 
         if (sets.Count(g => g.Type == GroupType.Quad) == 3)
         {
-            yaku.Add(new YakuEntry("Санканцу (три кани)", 2));
+            yaku.Add(new YakuEntry(Loc.T("Санканцу (три кани)"), 2));
         }
 
         if (Enumerable.Range(1, 9).Any(v => sets.Count(g => g.Kind.IsNumbered && g.Kind.Value == v) == 3 &&
                                              sets.Where(g => g.Kind.IsNumbered && g.Kind.Value == v)
                                                  .Select(g => g.Kind.Suit).Distinct().Count() == 3))
         {
-            yaku.Add(new YakuEntry("Саншоку докоу (однакові трійки в трьох мастях)", 2));
+            yaku.Add(new YakuEntry(Loc.T("Саншоку докоу (однакові трійки в трьох мастях)"), 2));
         }
 
         if (Enumerable.Range(1, 7).Any(v => sequences.Where(g => g.Kind.Value == v)
                                                   .Select(g => g.Kind.Suit).Distinct().Count() == 3))
         {
-            yaku.Add(new YakuEntry("Саншоку дзюнь (однакові послідовності в трьох мастях)", closed ? 2 : 1));
+            yaku.Add(new YakuEntry(Loc.T("Саншоку дзюнь (однакові послідовності в трьох мастях)"), closed ? 2 : 1));
         }
 
         foreach (var suit in new[] { Suit.Pin, Suit.Sou, Suit.Man })
@@ -329,7 +329,7 @@ public static class ScoreCalculator
             var values = sequences.Where(g => g.Kind.Suit == suit).Select(g => g.Kind.Value).ToHashSet();
             if (values.Contains(1) && values.Contains(4) && values.Contains(7))
             {
-                yaku.Add(new YakuEntry("Ітцу (повний стрейт 1–9)", closed ? 2 : 1));
+                yaku.Add(new YakuEntry(Loc.T("Ітцу (повний стрейт 1–9)"), closed ? 2 : 1));
                 break;
             }
         }
@@ -338,7 +338,7 @@ public static class ScoreCalculator
 
         if (dragonSets == 2 && pair.Suit == Suit.Dragon)
         {
-            yaku.Add(new YakuEntry("Сьосянген (малі три дракони)", 2));
+            yaku.Add(new YakuEntry(Loc.T("Сьосянген (малі три дракони)"), 2));
         }
 
         AddSuitYaku(kinds, closed, yaku);
@@ -366,15 +366,15 @@ public static class ScoreCalculator
         var hasHonor = groups.Any(g => g.Kind.IsHonor) || pair.IsHonor;
         if (!hasSequence)
         {
-            yaku.Add(new YakuEntry("Хонроуто (лише термінали й благородні)", 2));
+            yaku.Add(new YakuEntry(Loc.T("Хонроуто (лише термінали й благородні)"), 2));
         }
         else if (hasHonor)
         {
-            yaku.Add(new YakuEntry("Чанта (термінал чи благородна в кожному наборі)", closed ? 2 : 1));
+            yaku.Add(new YakuEntry(Loc.T("Чанта (термінал чи благородна в кожному наборі)"), closed ? 2 : 1));
         }
         else
         {
-            yaku.Add(new YakuEntry("Джунчан (термінал у кожному наборі)", closed ? 3 : 2));
+            yaku.Add(new YakuEntry(Loc.T("Джунчан (термінал у кожному наборі)"), closed ? 3 : 2));
         }
     }
 
@@ -389,11 +389,11 @@ public static class ScoreCalculator
 
         if (list.Any(k => k.IsHonor))
         {
-            yaku.Add(new YakuEntry("Хоніцу (одна масть і благородні)", closed ? 3 : 2));
+            yaku.Add(new YakuEntry(Loc.T("Хоніцу (одна масть і благородні)"), closed ? 3 : 2));
         }
         else
         {
-            yaku.Add(new YakuEntry("Чиніцу (одна масть)", closed ? 6 : 5));
+            yaku.Add(new YakuEntry(Loc.T("Чиніцу (одна масть)"), closed ? 6 : 5));
         }
     }
 
@@ -489,7 +489,7 @@ public static class ScoreCalculator
         var kinds = counts.Kinds().Distinct().ToList();
         if (kinds.All(k => k.IsHonor))
         {
-            yaku.Add(new YakuEntry("Цуїсо (усі благородні)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Цуїсо (усі благородні)"), 13, 1));
             yakuman++;
         }
 
@@ -498,15 +498,15 @@ public static class ScoreCalculator
             return MakeYakuman(WinShape.SevenPairs, yaku, yakuman);
         }
 
-        yaku.Add(new YakuEntry("Сім пар", 2));
+        yaku.Add(new YakuEntry(Loc.T("Сім пар"), 2));
         if (kinds.All(k => k.IsSimple))
         {
-            yaku.Add(new YakuEntry("Тільки прості", 1));
+            yaku.Add(new YakuEntry(Loc.T("Тільки прості"), 1));
         }
 
         if (kinds.All(k => k.IsTerminalOrHonor))
         {
-            yaku.Add(new YakuEntry("Хонроуто (лише термінали й благородні)", 2));
+            yaku.Add(new YakuEntry(Loc.T("Хонроуто (лише термінали й благородні)"), 2));
         }
 
         AddSuitYaku(kinds, closed: true, yaku);
@@ -519,7 +519,7 @@ public static class ScoreCalculator
         var yakuman = 0;
         AddCommon(ctx, closed: true, yaku, ref yakuman);
         yaku.RemoveAll(y => !y.IsYakuman);
-        yaku.Add(new YakuEntry("Тринадцять сиріт", 13, 1));
+        yaku.Add(new YakuEntry(Loc.T("Тринадцять сиріт"), 13, 1));
         return MakeYakuman(WinShape.ThirteenOrphans, yaku, yakuman + 1);
     }
 
@@ -529,48 +529,48 @@ public static class ScoreCalculator
     {
         if (ctx.IsTenhou)
         {
-            yaku.Add(new YakuEntry("Тенхо (небесна перемога)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Тенхо (небесна перемога)"), 13, 1));
             yakuman++;
         }
 
         if (ctx.IsChiihou)
         {
-            yaku.Add(new YakuEntry("Чіхо (земна перемога)", 13, 1));
+            yaku.Add(new YakuEntry(Loc.T("Чіхо (земна перемога)"), 13, 1));
             yakuman++;
         }
 
         if (ctx.IsDoubleRiichi)
         {
-            yaku.Add(new YakuEntry("Дабл-риити", 2));
+            yaku.Add(new YakuEntry(Loc.T("Дабл-риити"), 2));
         }
         else if (ctx.IsRiichi)
         {
-            yaku.Add(new YakuEntry("Риити", 1));
+            yaku.Add(new YakuEntry(Loc.T("Риити"), 1));
         }
 
         if ((ctx.IsRiichi || ctx.IsDoubleRiichi) && ctx.IsIppatsu)
         {
-            yaku.Add(new YakuEntry("Іпацу", 1));
+            yaku.Add(new YakuEntry(Loc.T("Іпацу"), 1));
         }
 
         if (closed && ctx.IsTsumo)
         {
-            yaku.Add(new YakuEntry("Мен-цумо", 1));
+            yaku.Add(new YakuEntry(Loc.T("Мен-цумо"), 1));
         }
 
         if (ctx.IsHaitei)
         {
-            yaku.Add(new YakuEntry("Хайтей (цумо на останній кістці)", 1));
+            yaku.Add(new YakuEntry(Loc.T("Хайтей (цумо на останній кістці)"), 1));
         }
 
         if (ctx.IsHoutei)
         {
-            yaku.Add(new YakuEntry("Хоутей (Рон на останньому скиді)", 1));
+            yaku.Add(new YakuEntry(Loc.T("Хоутей (Рон на останньому скиді)"), 1));
         }
 
         if (ctx.IsRinshan)
         {
-            yaku.Add(new YakuEntry("Ринсян (цумо після Кану)", 1));
+            yaku.Add(new YakuEntry(Loc.T("Ринсян (цумо після Кану)"), 1));
         }
     }
 

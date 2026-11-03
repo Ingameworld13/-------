@@ -34,8 +34,8 @@ public sealed class Match
         for (var seat = 0; seat < Round.PlayerCount; seat++)
         {
             players.Add(seat == Settings.HumanSeat
-                ? new Player(seat, "Гравець", PlayerKind.Human, Settings.StartingPoints)
-                : new Player(seat, $"Бот {botNumber++}", PlayerKind.Bot, Settings.StartingPoints));
+                ? new Player(seat, Loc.T("Гравець"), PlayerKind.Human, Settings.StartingPoints)
+                : new Player(seat, Loc.T("Бот {0}", botNumber++), PlayerKind.Bot, Settings.StartingPoints));
         }
 
         Players = players;

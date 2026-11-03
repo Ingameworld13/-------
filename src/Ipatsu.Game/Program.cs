@@ -8,6 +8,8 @@ static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainMenuForm(UserSettings.Load()));
+        var settings = UserSettings.Load();
+        Loc.Current = settings.Language;
+        Application.Run(new MainMenuForm(settings));
     }
 }

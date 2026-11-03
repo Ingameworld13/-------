@@ -41,8 +41,8 @@ public static class BotFactory
 
     public static string DisplayName(BotLevel level) => level switch
     {
-        BotLevel.Easy => "Легкий",
-        BotLevel.Hard => "Важкий",
-        _ => "Середній",
+        BotLevel.Easy => Loc.T("Легкий"),
+        BotLevel.Hard => Loc.T("Важкий"),
+        _ => Loc.T("Середній"),
     };
 }

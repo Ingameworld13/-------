@@ -103,11 +103,11 @@ public readonly record struct TileKind : IComparable<TileKind>
     /// <summary>Назва українською, наприклад «5 бамбук», «Схід», «Білий дракон».</summary>
     public string DisplayName => Suit switch
     {
-        Suit.Pin => $"{Value} медяк",
-        Suit.Sou => $"{Value} бамбук",
-        Suit.Man => $"{Value} тьми",
-        Suit.Wind => Value switch { 1 => "Схід", 2 => "Південь", 3 => "Захід", _ => "Північ" },
-        _ => Value switch { 1 => "Білий дракон", 2 => "Червоний дракон", _ => "Зелений дракон" },
+        Suit.Pin => Loc.T("{0} медяк", Value),
+        Suit.Sou => Loc.T("{0} бамбук", Value),
+        Suit.Man => Loc.T("{0} тьми", Value),
+        Suit.Wind => Value switch { 1 => Loc.T("Схід"), 2 => Loc.T("Південь"), 3 => Loc.T("Захід"), _ => Loc.T("Північ") },
+        _ => Value switch { 1 => Loc.T("Білий дракон"), 2 => Loc.T("Червоний дракон"), _ => Loc.T("Зелений дракон") },
     };
 
     public static bool TryParse(string? text, out TileKind kind)

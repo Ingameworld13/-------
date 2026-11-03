@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Stress-test logs
 stress-*.log*
+
+# Release build (self-contained single-file exe)
+dist/

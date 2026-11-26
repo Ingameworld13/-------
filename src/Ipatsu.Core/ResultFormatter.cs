@@ -1,6 +1,6 @@
 namespace Ipatsu.Core;
 
-/// <summary>Д5. Текстове подання результатів раунду для екрана результатів (без залежності від UI).</summary>
+/// Подання результатів раунду для екрана результатів
 public static class ResultFormatter
 {
     public static string LimitName(LimitKind limit) => limit switch
@@ -14,7 +14,7 @@ public static class ResultFormatter
         _ => string.Empty,
     };
 
-    /// <summary>Заголовок: «Цумо: …», «Рон: … виграє на скиді …» або «Нічия».</summary>
+    /// Заголовок: "Цумо: …", "Рон: … виграє на скиді …" або "Нічия"
     public static string Headline(IReadOnlyList<Player> players, RoundResult result)
     {
         if (result.Outcome == RoundOutcome.ExhaustiveDraw)
@@ -28,7 +28,7 @@ public static class ResultFormatter
             : Loc.T("Цумо: {0}", winner);
     }
 
-    /// <summary>Рядки таблиці яку: комбінації, потім дора, ура-дора й акадора (якщо є).</summary>
+    /// Рядки таблиці яку: комбінації, потім дора, ура-дора й акадора
     public static IReadOnlyList<(string Name, string Han)> YakuRows(WinScore score)
     {
         var rows = new List<(string Name, string Han)>();
@@ -58,7 +58,7 @@ public static class ResultFormatter
         return rows;
     }
 
-    /// <summary>Підсумок: «5 хан 30 фу — Манган» або «Ятьюман».</summary>
+    /// Підсумок: "5 хан 30 фу — Манган" або "Ятьюман"
     public static string ScoreLine(WinScore score)
     {
         if (score.YakumanCount > 0)
@@ -70,7 +70,7 @@ public static class ResultFormatter
         return score.Limit == LimitKind.None ? line : $"{line} — {LimitName(score.Limit)}";
     }
 
-    /// <summary>Зміна очок зі знаком: «+8000», «-2600», «0».</summary>
+    /// Зміна очок зі знаком "+" або "-"
     public static string SignedPoints(int delta) =>
         delta > 0 ? $"+{delta}" : delta < 0 ? $"-{-delta}" : "0";
 
@@ -81,7 +81,7 @@ public static class ResultFormatter
         _ => Loc.T("Партію завершено"),
     };
 
-    /// <summary>Підсумкова таблиця: місця за очками (за рівності — за порядком місць).</summary>
+    /// Підсумкова таблиця: місця за очками
     public static IReadOnlyList<Player> Standings(IReadOnlyList<Player> players) =>
         players.OrderByDescending(p => p.Points).ThenBy(p => p.Seat).ToList();
 }

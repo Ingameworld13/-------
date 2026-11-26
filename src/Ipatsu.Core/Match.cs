@@ -2,17 +2,13 @@ namespace Ipatsu.Core;
 
 public enum MatchEndReason
 {
-    /// <summary>Зіграно всі раунди обраного режиму (4 у Тонсен, 8 у Ханчан).</summary>
+    /// Зіграно всі раунди
     RoundsCompleted,
-
-    /// <summary>У когось закінчились очки (0 і менше).</summary>
+    /// У когось закінчились очки
     PlayerOutOfPoints,
 }
 
-/// <summary>
-/// Партія: чотири гравці, режим (Тонсен/Ханчан), дилер і вітер раунду.
-/// Дилер змінюється лише тоді, коли в раунді виграє інший гравець; інакше (виграш дилера, нічия) він лишається.
-/// </summary>
+/// Ігрова партія
 public sealed class Match
 {
     private readonly Random _random;
@@ -46,12 +42,12 @@ public sealed class Match
 
     public IReadOnlyList<Player> Players { get; }
 
-    /// <summary>Скільки разів змінився дилер (скільки раундів «відіграно»).</summary>
+    /// Скільки разів змінився дилер
     public int RotationCount { get; private set; }
 
     public int DealerSeat => (Settings.StartingDealerSeat + RotationCount) % Round.PlayerCount;
 
-    /// <summary>Вітер раунду: схід для перших 4 раундів, у Ханчані далі — південь.</summary>
+    /// Вітер раунду
     public TileKind RoundWind =>
         RotationCount < Round.PlayerCount ? TileKind.East : TileKind.South;
 
@@ -61,13 +57,11 @@ public sealed class Match
 
     public MatchEndReason? EndReason { get; private set; }
 
-    /// <summary>13 різних кісток Кокуші мусо (Тринадцять сиріт): усі кінцеві й honor-кістки.</summary>
+    /// 13 різних кісток Кокуші мусо
     public static IReadOnlyList<TileKind> ThirteenOrphans() =>
         TileKind.All().Where(k => k.IsTerminalOrHonor).ToList();
 
-    /// <summary>
     /// Пасхалка: у найближчому раунді людина отримає саме ці 13 кісток. Діє один раунд, далі роздача звичайна.
-    /// </summary>
     public void RigHumanStartingHand(IReadOnlyList<TileKind> kinds)
     {
         ArgumentNullException.ThrowIfNull(kinds);
@@ -79,7 +73,7 @@ public sealed class Match
         _riggedHumanHand = kinds.ToList();
     }
 
-    /// <summary>Починає новий раунд з новою перемішаною стіною та роздачею.</summary>
+    /// Починає новий раунд з новою перемішаною стіною та роздачею
     public Round StartRound()
     {
         if (IsOver)
@@ -112,10 +106,7 @@ public sealed class Match
         return round;
     }
 
-    /// <summary>
-    /// Завершує раунд: застосовує зміни очок (по одному числу на місце), визначає нового дилера
-    /// і перевіряє умови завершення партії.
-    /// </summary>
+    /// Завершення раунду
     public void FinishRound(IReadOnlyList<int>? pointDeltas = null)
     {
         if (CurrentRound is not { IsEnded: true, Result: { } result })

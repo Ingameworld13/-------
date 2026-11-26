@@ -2,7 +2,7 @@ namespace Ipatsu.Core;
 
 public static partial class Loc
 {
-    /// <summary>Англійський переклад службових рядків довідки правил (категорії яку, рядок вартості).</summary>
+    /// Англійський переклад службових рядків довідки правил
     private static readonly Dictionary<string, string> RulesEn = new()
     {
         ["1 хан"] = "1 han",

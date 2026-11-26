@@ -6,7 +6,7 @@ public enum PlayerKind
     Bot,
 }
 
-/// <summary>Гравець за столом: рука, скид, злиття та очки.</summary>
+/// Гравець за столом: рука, скид, злиття та очки
 public sealed class Player
 {
     private readonly List<Tile> _hand = new();
@@ -26,7 +26,7 @@ public sealed class Player
         Points = points;
     }
 
-    /// <summary>Місце за столом 0..3. Хід іде за зростанням номера місця.</summary>
+    /// Місце за столом 0..3. Хід іде за зростанням номера місця.
     public int Seat { get; }
 
     public string Name { get; }
@@ -36,35 +36,25 @@ public sealed class Player
     public bool IsHuman => Kind == PlayerKind.Human;
 
     public int Points { get; internal set; }
-
-    /// <summary>Гравець оголосив Риити (рука заморожена).</summary>
+    /// Гравець оголосив Риити
     public bool IsRiichi { get; internal set; }
-
-    /// <summary>Риити оголошено першим скидом, до будь-яких злиттів (Дабл-риити).</summary>
+    /// Риити оголошено першим скидом, до будь-яких злиттів
     public bool IsDoubleRiichi { get; internal set; }
-
-    /// <summary>Іпацу ще можливий: після Риити не було злиттів і гравець ще не скидав наступну кістку.</summary>
+    /// Іпацу ще можливий: після Риити не було злиттів і гравець ще не скидав наступну кістку
     public bool IppatsuEligible { get; internal set; }
-
-    /// <summary>Гравець пропустив можливий Рон і до свого наступного ходу виграти скидом не може.</summary>
+    /// Гравець пропустив можливий Рон і до свого наступного ходу виграти скидом не може
     public bool TemporaryFuriten { get; internal set; }
-
-    /// <summary>Остання взята кістка прийшла з мертвої стіни (після Кану).</summary>
+    /// Остання взята кістка прийшла з мертвої стіни (після Кану)
     public bool LastDrawWasRinshan { get; internal set; }
-
-    /// <summary>Рука (відсортована). Кількість кісток: 13, а після добору — 14.</summary>
+    /// Рука (відсортована). Кількість кісток: 13, а після добору — 14
     public IReadOnlyList<Tile> Hand => _hand;
-
-    /// <summary>Остання взята зі стіни кістка (null, якщо після скиду або під час роздачі).</summary>
+    /// Остання взята зі стіни кістка (null, якщо після скиду або під час роздачі)
     public Tile? LastDraw { get; private set; }
-
-    /// <summary>Скид — видимий усім.</summary>
+    /// Скид — видимий усім
     public IReadOnlyList<Discard> Discards => _discards;
-
-    /// <summary>Злиття — видимі всім.</summary>
+    /// Злиття — видимі всім
     public IReadOnlyList<Meld> Melds => _melds;
-
-    /// <summary>Комбінація закрита, якщо немає відкритих злиттів (закритий кан не рахується).</summary>
+    /// Комбінація закрита, якщо немає відкритих злиттів
     public bool IsHandClosed => _melds.All(m => !m.IsOpen);
 
     public bool HasTile(Tile tile) => _hand.Any(t => t.Id == tile.Id);
@@ -119,13 +109,13 @@ public sealed class Player
         }
     }
 
-    /// <summary>Приховані кістки руки у вигляді лічильників (для аналізу).</summary>
+    /// Приховані кістки руки у вигляді лічильників
     public TileCounts ConcealedCounts() => TileCounts.From(_hand);
 
-    /// <summary>Кістки, що лежать у злиттях.</summary>
+    /// Кістки, що лежать у злиттях
     public TileCounts MeldedCounts() => new(_melds.SelectMany(m => m.Tiles).Select(t => t.Kind));
 
-    /// <summary>Очищає руку, скид і злиття перед новим раундом (очки зберігаються).</summary>
+    /// Очищає руку, скид і злиття перед новим раундом
     internal void ResetForRound()
     {
         _hand.Clear();

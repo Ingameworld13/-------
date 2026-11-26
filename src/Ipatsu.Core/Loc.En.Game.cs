@@ -2,7 +2,7 @@ namespace Ipatsu.Core;
 
 public static partial class Loc
 {
-    /// <summary>Англійський переклад текстів застосунку (меню, налаштування, стіл, діалоги, вікно правил).</summary>
+    /// Англійський переклад текстів застосунку (меню, налаштування, стіл, діалоги, вікно правил)
     private static readonly Dictionary<string, string> GameEn = new()
     {
         // Головне меню
@@ -79,7 +79,7 @@ public static partial class Loc
         ["Очки"] = "Points",
         ["До столу"] = "Back to table",
 
-        // Вікно правил (каркас; самі тексти правил — у Loc.En.Rules.cs)
+        // Вікно правил
         ["Правила гри"] = "Game rules",
         ["ПРАВИЛА ГРИ"] = "GAME RULES",
         ["КОМБІНАЦІЇ (ЯКУ)"] = "YAKU (HAND COMBINATIONS)",

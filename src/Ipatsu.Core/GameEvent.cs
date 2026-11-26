@@ -2,32 +2,25 @@ namespace Ipatsu.Core;
 
 public enum GameEventType
 {
-    /// <summary>Роздано новий раунд (Seat — дилер).</summary>
+    /// Роздано новий раунд (Seat — дилер).
     RoundStarted,
-
-    /// <summary>Гравець узяв кістку зі стіни (Tile — яку).</summary>
+    /// Гравець узяв кістку зі стіни (Tile — яку).
     Drew,
-
-    /// <summary>Гравець скинув кістку (Riichi — чи з оголошенням Риити).</summary>
+    /// Гравець скинув кістку (Riichi — чи з оголошенням Риити).
     Discarded,
-
-    /// <summary>Гравець вкрав скид: Ти/Пон/Кан (Meld — новий набір).</summary>
+    /// Гравець вкрав скид: Ти/Пон/Кан (Meld — новий набір).
     Called,
-
-    /// <summary>Закритий Кан зі свого ходу.</summary>
+    /// Закритий Кан зі свого ходу.
     ClosedKan,
-
-    /// <summary>Кан з відкритого Пона.</summary>
+    /// Кан з відкритого Пона.
     AddedKan,
-
-    /// <summary>Раунд завершено (Result; Seat — переможець або -1 при нічиї). Очки вже застосовано до гравців.</summary>
+    /// Раунд завершено (Result; Seat — переможець або -1 при нічиї).
     RoundEnded,
-
-    /// <summary>Партію завершено (Match.EndReason).</summary>
+    /// Партію завершено (Match.EndReason).
     MatchEnded,
 }
 
-/// <summary>Подія партії для UI: анімації, лог, звуки.</summary>
+/// Подія партії для UI: анімації, лог, звуки.
 public sealed record GameEvent(
     GameEventType Type,
     int Seat,
@@ -39,18 +32,13 @@ public sealed record GameEvent(
 public enum ControllerState
 {
     NotStarted,
-
-    /// <summary>Контролер може виконувати кроки (<see cref="GameController.Step"/>).</summary>
+    /// Контролер може виконувати кроки.
     Running,
-
-    /// <summary>Чекаємо ходу людини: скид, Цумо, Кан, Риити.</summary>
+    /// Чекаємо ходу людини: скид, Цумо, Кан, Риити.
     WaitingForHumanTurn,
-
-    /// <summary>Чекаємо реакції людини на скид (Ти, Пон, Кан, Рон або пас).</summary>
+    /// Чекаємо реакції людини на скид (Ти, Пон, Кан, Рон або пас).
     WaitingForHumanReaction,
-
-    /// <summary>Раунд завершено, очки застосовано; далі <see cref="GameController.StartNextRound"/>.</summary>
+    /// Раунд завершено, очки застосовано;
     RoundEnded,
-
     MatchEnded,
 }

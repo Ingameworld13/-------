@@ -1,37 +1,32 @@
 namespace Ipatsu.Core;
 
-/// <summary>Рівень складності ботів (налаштування користувача).</summary>
+/// Рівень складності ботів
 public enum BotLevel
 {
-    /// <summary>Легкий: часто скидає випадкові кістки, нічого не краде, не оголошує Риити.</summary>
     Easy,
-
-    /// <summary>Середній: скид за шантеном/укесіре, Пон на яку-хай, Тянян, закритий Кан, Риити.</summary>
     Normal,
-
-    /// <summary>Важкий: як середній, але захищається від суперників у Риити (безпечні кістки, не краде).</summary>
     Hard,
 }
 
-/// <summary>Параметри <see cref="ShantenBot"/>, що задають рівень складності.</summary>
+/// Параметри ботів
 public sealed record ShantenBotOptions
 {
-    /// <summary>Імовірність скинути випадкову кістку замість найкращої (0..1).</summary>
+    /// Імовірність скинути випадкову кістку
     public double MistakeRate { get; init; }
 
-    /// <summary>Захист від суперників у Риити.</summary>
+    /// Захист від Риити
     public bool Defensive { get; init; }
 
-    /// <summary>Чи краде кістки (Ти/Пон) і оголошує закритий Кан.</summary>
+    /// Кража кісток та кан
     public bool UseCalls { get; init; } = true;
 
-    /// <summary>Чи оголошує Риити.</summary>
+    /// Оголошує Риити
     public bool UseRiichi { get; init; } = true;
 }
 
 public static class BotFactory
 {
-    /// <summary>Створює бота обраного рівня; <paramref name="random"/> — для відтворюваних партій.</summary>
+    /// Створення ботів різної складності
     public static IBot Create(BotLevel level, Random? random = null) => level switch
     {
         BotLevel.Easy => new ShantenBot(random, new ShantenBotOptions { MistakeRate = 0.35, UseCalls = false, UseRiichi = false }),

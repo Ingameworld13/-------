@@ -4,25 +4,19 @@ namespace Ipatsu.Core;
 
 public enum Language
 {
-    /// <summary>Українська (мова за замовчуванням; тексти в коді записані саме нею).</summary>
+    /// Українська
     Uk,
-
+    ///  Англійська
     English,
 }
-
-/// <summary>
-/// Локалізація «як у gettext»: ключ — українське речення з коду. Виклик T(речення) повертає переклад
-/// поточною мовою; якщо перекладу немає (або мова українська) — повертає сам ключ.
-/// Параметри пишуться як {0}, {1}. Таблиці англійського перекладу лежать у файлах <c>Loc.En.*.cs</c>.
-/// </summary>
 public static partial class Loc
 {
     private static readonly Lazy<Dictionary<string, string>> EnglishLazy = new(BuildEnglish);
 
-    /// <summary>Поточна мова інтерфейсу. Змінюється лише з потоку UI (при запуску та в налаштуваннях).</summary>
+    /// Мова Інтерфейсу
     public static Language Current { get; set; } = Language.Uk;
 
-    /// <summary>Усі ключі з англійським перекладом (для тестів на повноту).</summary>
+    /// Ключі з англійським перекладом
     public static IReadOnlyDictionary<string, string> EnglishTable => EnglishLazy.Value;
 
     public static string T(string uk) => Translate(uk, Current);
@@ -30,7 +24,7 @@ public static partial class Loc
     public static string T(string uk, params object[] args) =>
         string.Format(CultureInfo.InvariantCulture, Translate(uk, Current), args);
 
-    /// <summary>Переклад на явно задану мову (без глобального стану; зручно для тестів).</summary>
+    /// Переклад на явно задану мову
     public static string Translate(string uk, Language language) =>
         language == Language.English && EnglishLazy.Value.TryGetValue(uk, out var en) ? en : uk;
 
@@ -47,8 +41,7 @@ public static partial class Loc
 
         return all;
     }
-
-    /// <summary>Усі англійські таблиці (кожна область — у своєму файлі).</summary>
+    /// Усі англійські таблиці
     private static IEnumerable<IReadOnlyDictionary<string, string>> EnglishTables()
     {
         yield return CoreEn;

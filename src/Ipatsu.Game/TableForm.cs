@@ -3,11 +3,6 @@ using Ipatsu.Core.Audio;
 
 namespace Ipatsu.Game;
 
-/// <summary>
-/// Д4. Вікно столу: полотно з кістками, кнопки дій (Цумо, Рон, Риити, Кан, Пон, Ти, Пас).
-/// Людина грає на місці <see cref="GameController.HumanSeat"/>, інші три місця — боти.
-/// Гарячі клавіші: Пробіл — Пас, Enter — Цумо/Рон, Esc — скасувати вибір.
-/// </summary>
 public sealed class TableForm : Form
 {
     private const int TickMs = 50;
@@ -39,7 +34,7 @@ public sealed class TableForm : Form
     private int _endedWaitMs;
     private bool _resultShown;
 
-    /// <summary>Після перемоги коротко чекає, щоб на столі встигли відкритися руки й зіграв напис Рон/Цумо.</summary>
+    /// Анімація відкриття руки
     private bool WaitForEndAnimation()
     {
         if (_resultShown || !_canvas.AnimationsEnabled || _endedWaitMs >= ResultDelayMs ||
@@ -47,7 +42,6 @@ public sealed class TableForm : Form
         {
             return false;
         }
-
         _endedWaitMs += TickMs;
         return true;
     }
@@ -67,7 +61,7 @@ public sealed class TableForm : Form
         _audio = new AudioEngine(settings.Volume);
         _audioObserver = new AudioObserver(_controller.HumanSeat);
 
-        Text = Loc.T("Іпацу — стіл");
+        Text = Loc.T("Іпацу - стіл");
         ClientSize = new Size(1180, 880);
         MinimumSize = new Size(960, 720);
         StartPosition = FormStartPosition.CenterParent;
@@ -113,7 +107,6 @@ public sealed class TableForm : Form
             _audio.Dispose();
         };
     }
-
     private static Button ActionButton(string text, Color back) => new()
     {
         Text = text,
@@ -126,7 +119,6 @@ public sealed class TableForm : Form
         Font = new Font("Segoe UI", 11, FontStyle.Bold),
         Margin = new Padding(4, 0, 4, 0),
     };
-
     private void StartNextRound()
     {
         _next.Visible = false;
@@ -139,7 +131,6 @@ public sealed class TableForm : Form
         _timer.Start();
         Refresh2();
     }
-
     private void OnTick()
     {
         switch (_controller.State)
@@ -148,7 +139,7 @@ public sealed class TableForm : Form
                 _sinceStepMs += TickMs;
                 if (_settings.BotDelayMs == 0)
                 {
-                    // Миттєвий режим: до 30 кроків за тік, щоб не гальмувати вікно.
+                    // Мінімальна затримка
                     for (var i = 0; i < 30 && _controller.State == ControllerState.Running; i++)
                     {
                         _controller.Step();
@@ -188,7 +179,7 @@ public sealed class TableForm : Form
         Refresh2();
     }
 
-    /// <summary>Д5. Показує результат раунду (і підсумки партії) один раз; стіл за вікном уже з відкритими руками.</summary>
+    /// Результат раунду
     private void ShowRoundResult(bool matchEnded)
     {
         if (_resultShown)
@@ -212,9 +203,7 @@ public sealed class TableForm : Form
             summary.ShowDialog(this);
         }
     }
-
-    // ---------- Дії людини ----------
-
+    // Дії гравця
     private void OnTileChosen(Tile tile)
     {
         var riichi = _canvas.RiichiMode;
@@ -238,7 +227,6 @@ public sealed class TableForm : Form
         _actionSignature = string.Empty;
         Refresh2();
     }
-
     private void OnKanClicked()
     {
         var round = _controller.Round;
@@ -246,13 +234,11 @@ public sealed class TableForm : Form
         {
             return;
         }
-
         if (_controller.State == ControllerState.WaitingForHumanReaction)
         {
             TryAct(() => _controller.HumanReact(Reaction.Kan));
             return;
         }
-
         var choices = round.ClosedKanOptions()
             .Select(kind => (Loc.T("Закритий Кан {0}", kind.DisplayName), (Action)(() => _controller.HumanClosedKan(kind))))
             .Concat(round.AddedKanOptions()
@@ -260,7 +246,6 @@ public sealed class TableForm : Form
             .ToList();
         ChooseAction(_kan, choices);
     }
-
     private void OnChiClicked()
     {
         var round = _controller.Round;
@@ -268,7 +253,6 @@ public sealed class TableForm : Form
         {
             return;
         }
-
         var choices = round.GetReactionOptions(_controller.HumanSeat).Chi
             .Select(option => (Loc.T("Ти: {0} + {1}", option.A.DisplayName, option.B.DisplayName),
                 (Action)(() => _controller.HumanReact(Reaction.Chi(option.A, option.B)))))
@@ -340,7 +324,7 @@ public sealed class TableForm : Form
         }
     }
 
-    /// <summary>Показує правила; поки вікно відкрите, гра на паузі (таймер зупинено), щоб боти не ходили і не спливав таймер Рон.</summary>
+    /// Правила
     private void ShowRules()
     {
         var wasRunning = _timer.Enabled;
@@ -355,9 +339,7 @@ public sealed class TableForm : Form
             _timer.Start();
         }
     }
-
-    // ---------- Відображення ----------
-
+    // Зображення
     private void Refresh2()
     {
         foreach (var sfx in _audioObserver.Observe(_controller.Round))
@@ -408,9 +390,9 @@ public sealed class TableForm : Form
         _status.Text = _controller.State switch
         {
             ControllerState.WaitingForHumanTurn when _canvas.RiichiMode =>
-                Loc.T("Риити: оберіть кістку (підсвічені) — перший клік показує, що потрібно для перемоги, другий клік скидає."),
+                Loc.T("Риити: оберіть кістку (підсвічені) - перший клік показує, що потрібно для перемоги, другий клік скидає."),
             ControllerState.WaitingForHumanTurn =>
-                Loc.T("Ваш хід: клікніть кістку, щоб підняти, і ще раз — щоб скинути."),
+                Loc.T("Ваш хід: клікніть кістку, щоб підняти, і ще раз - щоб скинути."),
             ControllerState.WaitingForHumanReaction =>
                 _controller.RonTimeLeft is { } left
                     ? Loc.T("Реакція на скид: Рон конфліктує з ботом, лишилось {0:0.0} с.", left.TotalSeconds)

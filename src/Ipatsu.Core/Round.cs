@@ -2,23 +2,15 @@ namespace Ipatsu.Core;
 
 public enum TurnPhase
 {
-    /// <summary>Поточний гравець має взяти кістку зі стіни.</summary>
+    /// Поточний гравець має взяти кістку зі стіни
     Draw,
-
-    /// <summary>Поточний гравець має скинути кістку (або оголосити Кан / Цумо).</summary>
+    /// Поточний гравець має скинути кістку (або оголосити Кан / Цумо)
     Discard,
-
-    /// <summary>Інші гравці вирішують, чи реагувати на скинуту кістку (Ти, Пон, Кан, Рон).</summary>
+    /// Інші гравці вирішують, чи реагувати на скинуту кістку (Ти, Пон, Кан, Рон)
     Reaction,
-
-    /// <summary>Раунд завершено.</summary>
+    /// Раунд завершено
     Ended,
 }
-
-/// <summary>
-/// Один раунд: роздача, черга ходу, добір, скид, крадіжки (Ти, Пон, Кан) та закінчення.
-/// Перемога Рон/Цумо підключається через <see cref="RonEvaluator"/> і <see cref="EndWithWin"/>.
-/// </summary>
 public sealed class Round
 {
     public const int PlayerCount = 4;
@@ -60,55 +52,39 @@ public sealed class Round
     }
 
     public IReadOnlyList<Player> Players { get; }
-
     public Wall Wall { get; }
-
     public int DealerSeat { get; }
-
     public TileKind RoundWind { get; }
-
     public int CurrentSeat { get; private set; }
-
     public TurnPhase Phase { get; private set; }
-
     public RoundResult? Result { get; private set; }
-
     public bool IsEnded => Phase == TurnPhase.Ended;
-
     public Player CurrentPlayer => Players[CurrentSeat];
-
-    /// <summary>Остання скинута кістка та місце гравця, який її скинув.</summary>
+    /// Остання скинута кістка та місце гравця, який її скинув
     public Discard? LastDiscard { get; private set; }
-
     public int? LastDiscardSeat { get; private set; }
 
-    /// <summary>
-    /// Перевірка, чи може гравець (місце) оголосити Рон на <see cref="LastDiscard"/> (повна рука + хоча б одне яку).
-    /// Якщо не задано, Рон недоступний. Підключається правилами перемоги.
-    /// </summary>
     public Func<Round, int, bool>? RonEvaluator { get; set; }
-
-    /// <summary>Гравці, які можуть відреагувати на останній скид, і їхні варіанти (фаза Reaction).</summary>
     public IReadOnlyDictionary<int, ReactionOptions> PendingReactions => _pending;
 
     public bool IsDealer(int seat) => seat == DealerSeat;
 
-    /// <summary>Вітер гравця: дилер — схід, далі за ходом гри південь, захід, північ.</summary>
+    /// Вітер гравця: дилер — схід, далі за ходом гри південь, захід, північ
     public TileKind SeatWind(int seat)
     {
         CheckSeat(seat);
         return new TileKind(Suit.Wind, ((seat - DealerSeat + PlayerCount) % PlayerCount) + 1);
     }
 
-    /// <summary>Наступний за ходом гравець.</summary>
+    /// Наступний за ходом гравець
     public static int NextSeat(int seat) => (seat + 1) % PlayerCount;
 
-    /// <summary>Гравець ліворуч — той, хто ходить безпосередньо перед вами. Тільки в нього можна красти кістку для Ти.</summary>
+    /// Гравець ліворуч — той, хто ходить безпосередньо перед вами. Тільки в нього можна красти кістку для Ти.
     public static int LeftOf(int seat) => (seat + PlayerCount - 1) % PlayerCount;
 
-    // ---------- Роздача, добір, скид ----------
+    /// Роздача, добір, скид
 
-    /// <summary>Роздача: по 13 кісток кожному (починаючи з дилера), дилер бере 14-ту й ходить першим.</summary>
+    /// Роздача: по 13 кісток кожному (починаючи з дилера), дилер бере 14-ту й ходить першим
     public void Deal()
     {
         if (_dealt)

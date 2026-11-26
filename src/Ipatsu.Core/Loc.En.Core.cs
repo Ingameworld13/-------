@@ -2,7 +2,7 @@ namespace Ipatsu.Core;
 
 public static partial class Loc
 {
-    /// <summary>Англійський переклад текстів Core: кістки, боти, результати, яку.</summary>
+    /// Англійський переклад текстів Core: кістки, боти, результати, яку
     private static readonly Dictionary<string, string> CoreEn = new()
     {
         // Кістки

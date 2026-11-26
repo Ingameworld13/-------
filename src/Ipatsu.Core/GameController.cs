@@ -1,12 +1,6 @@
 namespace Ipatsu.Core;
 
-/// <summary>
-/// Д2. Ігровий контролер: проганяє хід партії. Боти ходять самі (по одному кроку за <see cref="Step"/>,
-/// щоб UI міг робити паузи й анімації), людина діє через методи <c>Human*</c>.
-/// Контролер не має потоків і таймерів: час передається в <see cref="Tick"/>.
-/// Конфлікт Рон (людина + бот): у людини <see cref="RonTimeLimit"/> на відповідь; не встигла — вона пасує, Рон бота.
-/// Після кінця раунду очки застосовуються до гравців автоматично (<see cref="Match.FinishRound"/>).
-/// </summary>
+///  хід партії
 public sealed class GameController
 {
     public static readonly TimeSpan RonTimeLimit = TimeSpan.FromSeconds(3);
@@ -15,9 +9,6 @@ public sealed class GameController
     private readonly IBot?[] _bots = new IBot?[Round.PlayerCount];
     private bool _reactionsPrepared;
 
-    /// <param name="match">Партія.</param>
-    /// <param name="botFactory">Створює бота для місця; за замовчуванням <see cref="ShantenBot"/>.</param>
-    /// <param name="autoplayHuman">Якщо true, місце людини теж грає бот (симуляції, тести).</param>
     public GameController(Match match, Func<int, IBot>? botFactory = null, bool autoplayHuman = false)
     {
         _match = match ?? throw new ArgumentNullException(nameof(match));
@@ -32,26 +23,21 @@ public sealed class GameController
     }
 
     public Match Match => _match;
-
     public Round? Round => _match.CurrentRound;
-
     public ControllerState State { get; private set; } = ControllerState.NotStarted;
 
-    /// <summary>Скільки часу лишилось людині на Рон при конфлікті з ботом; інакше null.</summary>
+    /// Таймер Рон
     public TimeSpan? RonTimeLeft { get; private set; }
-
     public int HumanSeat => _match.Settings.HumanSeat;
-
     public event Action<GameEvent>? EventRaised;
 
-    /// <summary>Починає перший (або наступний, після <see cref="ControllerState.RoundEnded"/>) раунд.</summary>
+    /// Початок раунду
     public void StartNextRound()
     {
         if (State is not (ControllerState.NotStarted or ControllerState.RoundEnded))
         {
             throw new InvalidOperationException($"Новий раунд зараз почати не можна (стан {State}).");
         }
-
         var round = _match.StartRound();
         _reactionsPrepared = false;
         RonTimeLeft = null;
@@ -59,7 +45,7 @@ public sealed class GameController
         Raise(new GameEvent(GameEventType.RoundStarted, round.DealerSeat));
     }
 
-    /// <summary>Виконує одну дію (добір, хід бота, відповіді ботів на скид). Повертає новий стан.</summary>
+    /// Виконання дії гравця
     public ControllerState Step()
     {
         if (State != ControllerState.Running)
@@ -86,7 +72,7 @@ public sealed class GameController
         return State;
     }
 
-    /// <summary>Виконує кроки, доки не знадобиться людина або не завершиться раунд.</summary>
+    /// Виконання дії ботів
     public ControllerState Advance()
     {
         var guard = 0;
@@ -103,7 +89,7 @@ public sealed class GameController
         return State;
     }
 
-    /// <summary>Передає час UI-таймера. Якщо вийшов час на Рон — людина пасує.</summary>
+    /// Ліміт на Рон
     public ControllerState Tick(TimeSpan elapsed)
     {
         if (State == ControllerState.WaitingForHumanReaction && RonTimeLeft is { } left)
@@ -122,7 +108,7 @@ public sealed class GameController
         return State;
     }
 
-    // ---------- Дії людини ----------
+    // Дії людини
 
     public void HumanDiscard(Tile tile) => HumanTurn(round => Discard(round, tile, riichi: false));
 
@@ -170,14 +156,14 @@ public sealed class GameController
         Settle(round);
     }
 
-    // ---------- Внутрішня логіка ----------
+    // Внутрішня логіка
 
     private void StepDiscardPhase(Round round)
     {
         var seat = round.CurrentSeat;
         if (_bots[seat] is not { } bot)
         {
-            // Людина в Риити: якщо ні Цумо, ні Кану, скидаємо щойно взяту кістку автоматично.
+            // Людина в Риити: якщо ні Цумо, ні Кану, скидаємо щойно взяту кістку автоматично
             if (round.MustDiscardDrawnTile && !round.CanTsumo() && round.ClosedKanOptions().Count == 0)
             {
                 Discard(round, round.CurrentPlayer.LastDraw!.Value, riichi: false);

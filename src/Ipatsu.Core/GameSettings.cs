@@ -2,34 +2,26 @@ namespace Ipatsu.Core;
 
 public enum GameMode
 {
-    /// <summary>Тонсен: 4 раунди (вітер раунду — схід).</summary>
+    /// Тонсен: 4 раунди
     Tonsen,
-
-    /// <summary>Ханчан: 8 раундів (схід, потім південь).</summary>
+    /// Ханчан: 8 раундів
     Hanchan,
 }
 
-/// <summary>Налаштування партії.</summary>
+/// Налаштування партії.
 public sealed record GameSettings
 {
     public GameMode Mode { get; init; } = GameMode.Tonsen;
-
     public int StartingPoints { get; init; } = 25000;
-
-    /// <summary>Червоні п'ятірки (акадора) — перемикач у налаштуваннях.</summary>
+    /// Червоні п'ятірки (акадора)
     public bool RedFives { get; init; }
-
-    /// <summary>Куітан: «Тільки прості» дозволено з відкритою рукою — перемикач у налаштуваннях.</summary>
+    /// Куітан: Тільки прості
     public bool Kuitan { get; init; } = true;
-
-    /// <summary>Seed для відтворюваних партій (null — випадково).</summary>
+    /// Seed партій
     public int? Seed { get; init; }
-
-    /// <summary>Місце користувача за столом.</summary>
+    /// Місце користувача за столом
     public int HumanSeat { get; init; } = 0;
-
-    /// <summary>Місце першого дилера.</summary>
+    /// Місце першого дилера
     public int StartingDealerSeat { get; init; } = 0;
-
     public int TotalRounds => Mode == GameMode.Tonsen ? 4 : 8;
 }

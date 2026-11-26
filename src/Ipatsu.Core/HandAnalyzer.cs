@@ -1,10 +1,6 @@
 namespace Ipatsu.Core;
 
-/// <summary>
-/// Аналіз руки: розбиття на набори, розпізнавання перемоги, очікування (тенпай) і шантен.
-/// Усі методи працюють з прихованими кістками руки; злиття враховуються кількістю <c>meldCount</c>
-/// (кожне злиття замінює один набір із чотирьох).
-/// </summary>
+/// Аналіз руки
 public static class HandAnalyzer
 {
     private static readonly int[] OrphanIndexes = TileKind.All()
@@ -14,12 +10,9 @@ public static class HandAnalyzer
 
     private static int ConcealedCountForWin(int meldCount) => (3 * (4 - meldCount)) + 2;
 
-    // ---------- Розбиття на набори ----------
+    // Розбиття на набори
 
-    /// <summary>
-    /// Усі розбиття прихованих кісток на пару та (4 − злиття) наборів.
-    /// Повертає порожній список, якщо кількість кісток не відповідає повній руці.
-    /// </summary>
+    /// Сортування кісток
     public static IReadOnlyList<HandDecomposition> Decompose(TileCounts counts, int meldCount = 0)
     {
         CheckMeldCount(meldCount);
@@ -82,9 +75,9 @@ public static class HandAnalyzer
         }
     }
 
-    // ---------- Перемога ----------
+    /// Перемога
 
-    /// <summary>Сім пар: сім різних пар (чотири однакові кістки — не дві пари). Тільки без злиттів.</summary>
+    /// Сім пар
     public static bool IsSevenPairs(TileCounts counts, int meldCount = 0)
     {
         if (meldCount != 0 || counts.Total != 14)
@@ -108,7 +101,7 @@ public static class HandAnalyzer
         return pairs == 7;
     }
 
-    /// <summary>Тринадцять сиріт: усі 13 термінальних та благородних кісток + одна з них вдруге. Тільки без злиттів.</summary>
+    /// Тринадцять сиріт
     public static bool IsThirteenOrphans(TileCounts counts, int meldCount = 0)
     {
         if (meldCount != 0 || counts.Total != 14)
@@ -119,7 +112,7 @@ public static class HandAnalyzer
         return OrphanIndexes.All(i => counts[i] >= 1) && OrphanIndexes.Sum(i => counts[i]) == 14;
     }
 
-    /// <summary>Усі способи, якими рука з 14 (з урахуванням злиттів) кісток є виграшною.</summary>
+    /// Перемога з 14 кістками
     public static IReadOnlyList<WinShape> GetWinShapes(TileCounts counts, int meldCount = 0)
     {
         CheckMeldCount(meldCount);
@@ -144,13 +137,9 @@ public static class HandAnalyzer
 
     public static bool IsComplete(TileCounts counts, int meldCount = 0) => GetWinShapes(counts, meldCount).Count > 0;
 
-    // ---------- Тенпай ----------
+    /// Тенпай
 
-    /// <summary>
-    /// Кістки, яких не вистачає до перемоги, для руки з 13 (з урахуванням злиттів) кісток.
-    /// <paramref name="melded"/> — кістки у злиттях: якщо всі 4 копії вже видно, чекати цю кістку неможливо.
-    /// Порожній список — рука не готова (не тенпай).
-    /// </summary>
+    /// Не вистачає 1 кістки
     public static IReadOnlyList<TileKind> GetWaits(TileCounts concealed, int meldCount = 0, TileCounts? melded = null)
     {
         CheckMeldCount(meldCount);
@@ -181,9 +170,7 @@ public static class HandAnalyzer
     public static bool IsTenpai(TileCounts concealed, int meldCount = 0, TileCounts? melded = null) =>
         GetWaits(concealed, meldCount, melded).Count > 0;
 
-    /// <summary>
     /// Для руки з 14 кісток: які скиди дають тенпай і на які кістки (варіанти для Риити та підказок).
-    /// </summary>
     public static IReadOnlyDictionary<TileKind, IReadOnlyList<TileKind>> TenpaiDiscards(
         TileCounts concealed, int meldCount = 0, TileCounts? melded = null)
     {
@@ -213,12 +200,9 @@ public static class HandAnalyzer
         return result;
     }
 
-    // ---------- Шантен ----------
+    /// Шантен
 
-    /// <summary>
-    /// Шантен — скільки кісток не вистачає до тенпай: −1 = рука виграшна, 0 = тенпай (для 13 кісток)
-    /// або «один скид до тенпай» (для 14 кісток). Береться мінімум серед стандартної руки, семи пар і тринадцяти сиріт.
-    /// </summary>
+    /// Не вистачає декілька
     public static int Shanten(TileCounts counts, int meldCount = 0)
     {
         CheckMeldCount(meldCount);
@@ -278,7 +262,6 @@ public static class HandAnalyzer
         }
     }
 
-    /// <summary>Повний перебір розбиття на набори, пари й напівнабори (тааці) для стандартної руки.</summary>
     private sealed class StandardShantenSolver
     {
         private readonly int[] _c;

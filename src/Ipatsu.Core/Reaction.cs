@@ -9,24 +9,20 @@ public enum ReactionType
     Ron,
 }
 
-/// <summary>Варіант Ти: дві кістки з руки, які разом зі скинутою утворюють послідовність.</summary>
+/// Варіант Ті
 public readonly record struct ChiOption(TileKind A, TileKind B);
 
-/// <summary>Відповідь гравця на чужий скид.</summary>
+/// Відповідь гравця на чужий скид
 public sealed record Reaction(ReactionType Type, TileKind? A = null, TileKind? B = null)
 {
     public static Reaction Pass { get; } = new(ReactionType.Pass);
-
     public static Reaction Pon { get; } = new(ReactionType.Pon);
-
     public static Reaction Kan { get; } = new(ReactionType.Kan);
-
     public static Reaction Ron { get; } = new(ReactionType.Ron);
-
     public static Reaction Chi(TileKind a, TileKind b) => new(ReactionType.Chi, a, b);
 }
 
-/// <summary>Що гравець може зробити зі щойно скинутою кісткою.</summary>
+/// Що гравець може зробити зі щойно скинутою кісткою
 public sealed record ReactionOptions(IReadOnlyList<ChiOption> Chi, bool CanPon, bool CanKan, bool CanRon)
 {
     public static ReactionOptions None { get; } = new(Array.Empty<ChiOption>(), false, false, false);

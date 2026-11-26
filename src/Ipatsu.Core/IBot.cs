@@ -1,20 +1,16 @@
 namespace Ipatsu.Core;
 
-/// <summary>Рішення бота за столом. Реалізації не змінюють стан раунду самі: лише повертають вибір.</summary>
+/// Рішення бота
 public interface IBot
 {
-    /// <summary>Чи оголошувати Цумо (викликається, коли <see cref="Round.CanTsumo"/> істинне).</summary>
+    /// Чи оголошувати Цумо
     bool ShouldTsumo(Round round, int seat);
-
-    /// <summary>Яку кістку скинути у фазі Discard.</summary>
+    /// Яку кістку скинути у фазі Discard
     Tile ChooseDiscard(Round round, int seat);
-
-    /// <summary>Відповідь на чужий скид; повинна бути дозволена <see cref="ReactionOptions.Allows"/>.</summary>
+    /// Відповідь на чужий скид
     Reaction ChooseReaction(Round round, int seat);
-
-    /// <summary>Кан у свій хід (закритий або з Пона): вид кістки або null, якщо Кан не потрібен.</summary>
+    /// Кан у свій хід (закритий або з Пона)
     TileKind? ChooseKan(Round round, int seat) => null;
-
-    /// <summary>Скид з оголошенням Риити: кістка для скиду або null, якщо Риити не потрібне.</summary>
+    /// Скид з оголошенням Риити
     Tile? ChooseRiichi(Round round, int seat) => null;
 }
